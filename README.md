@@ -73,7 +73,7 @@ After the relevant tasks and Gradle dependencies have been warmed online, use `-
 - If the client cannot start because of a mod problem, Weft shows the same report in a window with a button that opens the mods folder. The window is not shown on a dedicated server, without a display, or in Shuttle development runs; pass `-Dweft.errorDialog=false` to turn it off or `true` to force it.
 - The log names how long Weft took to prepare mods, how long each initialization phase took, and every mod whose initializer took 250 ms or more.
 - Unused nested JARs in `<gameDir>/.weft/nested/` are deleted after 30 days. Each launch refreshes the files it uses.
-- With Weft API installed, the client command `/weft mods` lists the active mods in initialization order.
+- With Weft API installed, `/weft mods` lists the active mods in initialization order: as a client command for the local game, and on a dedicated server for operators (permission level 2) and the console.
 
 ### Mod format
 

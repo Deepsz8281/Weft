@@ -5,9 +5,6 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.weft.api.ClientModInitializer;
 import dev.weft.api.command.ClientCommandRegistrationCallback;
 import dev.weft.api.command.ClientCommands;
-import dev.weft.api.loader.ModInfo;
-import dev.weft.api.loader.WeftLoader;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.network.chat.Component;
 
@@ -23,23 +20,9 @@ public final class WeftModsCommand implements ClientModInitializer {
     static void register(CommandDispatcher<ClientSuggestionProvider> dispatcher) {
         dispatcher.register(LiteralArgumentBuilder.<ClientSuggestionProvider>literal("weft")
                 .then(LiteralArgumentBuilder.<ClientSuggestionProvider>literal("mods").executes(command -> {
-                    List<ModInfo> mods = WeftLoader.getMods();
-                    ClientCommands.sendFeedback(Component.literal(mods.size() + " active mod(s):").withStyle(ChatFormatting.GOLD));
-                    for (ModInfo mod : mods) {
-                        ClientCommands.sendFeedback(line(mod));
-                    }
-                    return mods.size();
+                    List<Component> lines = WeftModsText.lines();
+                    lines.forEach(ClientCommands::sendFeedback);
+                    return lines.size() - 1;
                 })));
-    }
-
-    static Component line(ModInfo mod) {
-        var line = Component.literal(" " + mod.id()).withStyle(ChatFormatting.WHITE)
-                .append(Component.literal(" " + mod.version()).withStyle(ChatFormatting.GRAY));
-        if (!mod.name().equals(mod.id())) {
-            line.append(Component.literal(" (" + mod.name() + ")").withStyle(ChatFormatting.DARK_GRAY));
-        }
-        mod.bundledBy().ifPresent(parent ->
-                line.append(Component.literal(" – bundled by " + parent).withStyle(ChatFormatting.DARK_GRAY)));
-        return line;
     }
 }
