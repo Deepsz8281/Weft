@@ -69,6 +69,11 @@ After the relevant tasks and Gradle dependencies have been warmed online, use `-
 - Shuttle passes dependency JARs via `-Dweft.dev.jars=<JAR paths>` and the development mod via `-Dweft.dev.mods=<output paths>`, separated by the platform path separator (`;` on Windows, `:` elsewhere). Exactly one output root contains `weft.mod.json`. Do not add those JARs or directories to the application classpath separately. Ordinary directories in `mods/` are not treated as mods.
 - `main` runs once after the built-in registries are populated and before they freeze. `client` runs once at the end of `ClientBootstrap.bootstrap()`, or is deferred until registry bootstrap returns if another mod moves the freeze. `server` runs once in dedicated `Main.main`, just after `Bootstrap.validate()` and before opening the world or listener; single-player does not run this phase. Within a phase, a mod's `depends` and installed `recommends` run before it; otherwise Weft keeps discovery order and each manifest's array order. A dependency cycle is logged as a warning and its members keep discovery order.
 - Every crash report and system report lists the active Weft mods under **Weft Mods**, including which mod bundled a nested one.
+- Weft reads every JAR in `mods/` and checks every requirement before failing, so one launch reports all broken files, duplicate IDs and unmet dependencies together. Well-known requirements (`minecraft`, `java`, Fabric API, Weft API) and mods installed only for the other side get a short hint on how to fix them.
+- If the client cannot start because of a mod problem, Weft shows the same report in a window with a button that opens the mods folder. The window is not shown on a dedicated server, without a display, or in Shuttle development runs; pass `-Dweft.errorDialog=false` to turn it off or `true` to force it.
+- The log names how long Weft took to prepare mods, how long each initialization phase took, and every mod whose initializer took 250 ms or more.
+- Unused nested JARs in `<gameDir>/.weft/nested/` are deleted after 30 days. Each launch refreshes the files it uses.
+- With Weft API installed, the client command `/weft mods` lists the active mods in initialization order.
 
 ### Mod format
 

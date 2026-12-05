@@ -51,7 +51,7 @@ class ModDiscoveryTest {
         String error = assertThrows(WeftException.class, this::discover).getMessage();
         assertTrue(error.startsWith("3 mod file problems:\n - broken.jar: missing weft.mod.json"), error);
         assertTrue(error.contains("\n - malformed.jar: invalid weft.mod.json:"), error);
-        assertTrue(error.contains("\n - b.jar: duplicate mod id 'example' (also in a.jar)"), error);
+        assertTrue(error.contains("\n - b.jar: duplicate mod id 'example' 1.0.0 (also in a.jar, version 1.0.0); keep only one"), error);
     }
 
     @Test
@@ -104,7 +104,7 @@ class ModDiscoveryTest {
     void doesNotConsiderServerModsPresentOnClient() throws IOException {
         jar("server.jar", manifest("backend", "server", "{}"));
         jar("client.jar", manifest("frontend", "client", "{\"backend\":\"*\"}"));
-        assertEquals("client.jar: mod 'frontend' requires backend * (not present on the client)",
+        assertEquals("client.jar: mod 'frontend' requires backend * (not present on the client; server.jar is server-only)",
                 assertThrows(WeftException.class, this::discover).getMessage());
     }
 
@@ -114,7 +114,7 @@ class ModDiscoveryTest {
         jar("server.jar", manifest("backend", "server", "{\"frontend\":\"*\"}"));
         var error = assertThrows(WeftException.class,
                 () -> ModDiscovery.discover(gameDir, "26.1.2", "0.1.0", LaunchSide.SERVER));
-        assertEquals("server.jar: mod 'backend' requires frontend * (not present on the server)", error.getMessage());
+        assertEquals("server.jar: mod 'backend' requires frontend * (not present on the server; client.jar is client-only)", error.getMessage());
     }
 
     @Test

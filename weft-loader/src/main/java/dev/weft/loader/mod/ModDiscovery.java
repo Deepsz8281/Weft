@@ -96,13 +96,21 @@ public final class ModDiscovery {
         for (ModMetadata mod : candidates) {
             ModMetadata previous = discovered.putIfAbsent(mod.id(), mod);
             if (previous != null) {
-                problems.add(mod.source().label() + ": duplicate mod id '" + mod.id() + "' (also in " + previous.source().label() + ")");
+                problems.add(mod.source().label() + ": duplicate mod id '" + mod.id() + "' " + mod.version()
+                        + " (also in " + previous.source().label() + ", version " + previous.version() + "); keep only one");
             }
         }
         throwIfAny(problems, "mod file problems");
 
         var rootIds = new LinkedHashSet<String>();
-        discovered.values().stream().filter(mod -> activeOn(mod, side)).forEach(mod -> rootIds.add(mod.id()));
+        var otherSide = new LinkedHashMap<String, String>();
+        for (ModMetadata mod : discovered.values()) {
+            if (activeOn(mod, side)) {
+                rootIds.add(mod.id());
+            } else {
+                otherSide.put(mod.id(), mod.source().label() + " is " + mod.environment() + "-only");
+            }
+        }
         var roots = new ArrayList<ModResolver.Candidate>();
         for (String id : rootIds) {
             roots.add(readTree(discovered.get(id), side, nested, rootIds, 0));
@@ -113,7 +121,7 @@ public final class ModDiscovery {
             var extras = readJar(jar, source.label() + "!/" + BUNDLED_EXTRAS, false);
             roots.add(readTree(extras.withNested(List.of(), "fabricloader", BUNDLED_EXTRAS), side, nested, rootIds, 0));
         }
-        List<ModMetadata> ordered = ModResolver.resolve(roots, builtins(minecraftVersion, weftVersion), side);
+        List<ModMetadata> ordered = ModResolver.resolve(roots, builtins(minecraftVersion, weftVersion), side, otherSide);
         nested.prune(); // After every nested JAR of this launch was extracted or refreshed.
         for (ModMetadata mod : ordered) {
             String location = (mod.source().development() ? "development output: " : "") + mod.source().label();

@@ -17,7 +17,8 @@ final class ModResolver {
 
     private ModResolver() {}
 
-    static List<ModMetadata> resolve(List<Candidate> roots, Map<String, String> builtins, LaunchSide side) {
+    static List<ModMetadata> resolve(List<Candidate> roots, Map<String, String> builtins, LaunchSide side,
+                                     Map<String, String> otherSide) {
         var alternatives = new LinkedHashMap<String, List<Candidate>>();
         var queue = new ArrayDeque<>(roots);
         while (!queue.isEmpty()) {
@@ -47,7 +48,7 @@ final class ModResolver {
             try {
                 List<ModMetadata> mods = reachable(roots, index);
                 var providers = providers(mods, builtins);
-                validate(mods, providers, side);
+                validate(mods, providers, side, otherSide);
                 warn(mods, providers);
                 return DependencyOrder.sort(mods, providers);
             } catch (WeftException e) {
@@ -115,7 +116,8 @@ final class ModResolver {
     }
 
     /** Reports every unmet {@code depends} and matched {@code breaks} at once, so one launch shows all problems. */
-    private static void validate(List<ModMetadata> mods, Map<String, Provider> providers, LaunchSide side) {
+    private static void validate(List<ModMetadata> mods, Map<String, Provider> providers, LaunchSide side,
+                                 Map<String, String> otherSide) {
         var problems = new ArrayList<String>();
         for (ModMetadata mod : mods) {
             for (ModRequirement requirement : mod.requirements()) {
@@ -123,7 +125,9 @@ final class ModResolver {
                 boolean matches = provider != null && requirement.matches(provider.version());
                 String wanted = requirement.id() + " " + requirement.expression();
                 if (requirement.kind() == Kind.DEPENDS && !matches) {
-                    String found = provider == null ? "not present on the " + side.id() : "found " + provider.version();
+                    String found = provider != null ? "found " + provider.version()
+                            : "not present on the " + side.id()
+                            + (otherSide.containsKey(requirement.id()) ? "; " + otherSide.get(requirement.id()) : "");
                     problems.add(mod.source().label() + ": mod '" + mod.id() + "' requires " + wanted + " (" + found + ")"
                             + hint(requirement.id(), provider, providers));
                 }
