@@ -66,111 +66,152 @@ public abstract class ValidateModJson extends DefaultTask {
 
     static void validate(Path manifest, List<Path> roots, List<String> includedJars) {
         JsonObject mod = read(manifest, "$", manifest);
-        JsonElement schema = required(manifest, mod, "schemaVersion", "schemaVersion");
-        if (!(schema instanceof JsonPrimitive value) || !value.isNumber() || !"1".equals(value.getAsString())) {
-            throw invalid(manifest, "schemaVersion", "expected the integer 1");
-        }
-        String id = text(manifest, required(manifest, mod, "id", "id"), "id");
-        if (!ID.matcher(id).matches() || RESERVED_IDS.contains(id)) {
-            throw invalid(manifest, "id", "expected [a-z0-9_-]{2,64} and not 'minecraft' or 'weft'; got '" + id + "'");
-        }
-        for (String field : List.of("version", "name")) {
-            text(manifest, required(manifest, mod, field, field), field);
-        }
-        String side = text(manifest, required(manifest, mod, "environment", "environment"), "environment");
-        if (!Set.of("*", "client", "server").contains(side)) {
-            throw invalid(manifest, "environment", "expected '*', 'client', or 'server'");
-        }
-        JsonObject points = object(manifest, mod, "entrypoints");
-        for (String phase : List.of("main", "client", "server", "datagen")) {
-            if (phase.equals("datagen") && !points.has(phase)) continue;
-            String field = "entrypoints." + phase;
-            JsonArray entries = array(manifest, points, phase, field);
-            for (int i = 0; i < entries.size(); i++) {
-                String indexedField = field + "[" + i + "]";
-                String name = text(manifest, entries.get(i), indexedField);
-                if (!BINARY_NAME.matcher(name).matches()) {
-                    throw invalid(manifest, indexedField, "invalid binary class name '" + name + "'");
+        // Check every section before failing, so one build reports every manifest problem.
+        var problems = new java.util.ArrayList<String>();
+        section(problems, () -> {
+            JsonElement schema = required(manifest, mod, "schemaVersion", "schemaVersion");
+            if (!(schema instanceof JsonPrimitive value) || !value.isNumber() || !"1".equals(value.getAsString())) {
+                throw invalid(manifest, "schemaVersion", "expected the integer 1");
+            }
+        });
+        section(problems, () -> {
+            String id = text(manifest, required(manifest, mod, "id", "id"), "id");
+            if (!ID.matcher(id).matches() || RESERVED_IDS.contains(id)) {
+                throw invalid(manifest, "id", "expected [a-z0-9_-]{2,64} and not 'minecraft' or 'weft'; got '" + id + "'");
+            }
+        });
+        section(problems, () -> {
+            for (String field : List.of("version", "name")) {
+                text(manifest, required(manifest, mod, field, field), field);
+            }
+        });
+        section(problems, () -> {
+            String side = text(manifest, required(manifest, mod, "environment", "environment"), "environment");
+            if (!Set.of("*", "client", "server").contains(side)) {
+                throw invalid(manifest, "environment", "expected '*', 'client', or 'server'");
+            }
+        });
+        section(problems, () -> {
+            JsonObject points = object(manifest, mod, "entrypoints");
+            for (String phase : List.of("main", "client", "server", "datagen")) {
+                if (phase.equals("datagen") && !points.has(phase)) continue;
+                String field = "entrypoints." + phase;
+                JsonArray entries = array(manifest, points, phase, field);
+                for (int i = 0; i < entries.size(); i++) {
+                    int index = i;
+                    section(problems, () -> {
+                        String indexedField = field + "[" + index + "]";
+                        String name = text(manifest, entries.get(index), indexedField);
+                        if (!BINARY_NAME.matcher(name).matches()) {
+                            throw invalid(manifest, indexedField, "invalid binary class name '" + name + "'");
+                        }
+                        if (find(roots, name.replace('.', '/') + ".class") == null) {
+                            throw invalid(manifest, indexedField, "compiled class '" + name + "' was not found in this mod's outputs");
+                        }
+                        String contract = CONTRACTS.get(phase);
+                        if (contract != null) {
+                            checkEntrypoint(manifest, indexedField, roots, name, contract);
+                        }
+                    });
                 }
-                if (find(roots, name.replace('.', '/') + ".class") == null) {
-                    throw invalid(manifest, indexedField, "compiled class '" + name + "' was not found in this mod's outputs");
+            }
+        });
+        section(problems, () -> {
+            JsonArray mixins = array(manifest, mod, "mixins", "mixins");
+            var names = new HashSet<>(Set.of("weft.mixins.json"));
+            for (int i = 0; i < mixins.size(); i++) {
+                String field = "mixins[" + i + "]";
+                String name = text(manifest, mixins.get(i), field);
+                if (!names.add(name)) {
+                    throw invalid(manifest, field, "reserved or duplicate Mixin config '" + name + "'");
                 }
-                String contract = CONTRACTS.get(phase);
-                if (contract != null) {
-                    checkEntrypoint(manifest, indexedField, roots, name, contract);
+                Path config;
+                try {
+                    config = find(roots, name);
+                } catch (IllegalArgumentException e) {
+                    throw invalid(manifest, field, "expected a relative resource path, got '" + name + "'");
+                }
+                if (config == null) {
+                    throw invalid(manifest, field, "Mixin config '" + name + "' was not found in this mod's outputs");
+                }
+                read(manifest, field, config);
+            }
+        });
+        section(problems, () -> {
+            for (var dependency : object(manifest, mod, "depends").entrySet()) {
+                String field = "depends." + dependency.getKey();
+                if (!ID.matcher(dependency.getKey()).matches()) {
+                    throw invalid(manifest, field, "invalid dependency ID; expected [a-z0-9_-]{2,64}");
+                }
+                text(manifest, dependency.getValue(), field);
+            }
+        });
+        section(problems, () -> {
+            for (String key : List.of("breaks", "recommends")) {
+                if (!mod.has(key) || mod.get(key).isJsonNull()) {
+                    continue;
+                }
+                for (var entry : object(manifest, mod, key).entrySet()) {
+                    String field = key + "." + entry.getKey();
+                    if (!ID.matcher(entry.getKey()).matches()) {
+                        throw invalid(manifest, field, "invalid mod ID; expected [a-z0-9_-]{2,64}");
+                    }
+                    text(manifest, entry.getValue(), field);
                 }
             }
-        }
-        JsonArray mixins = array(manifest, mod, "mixins", "mixins");
-        var names = new HashSet<>(Set.of("weft.mixins.json"));
-        for (int i = 0; i < mixins.size(); i++) {
-            String field = "mixins[" + i + "]";
-            String name = text(manifest, mixins.get(i), field);
-            if (!names.add(name)) {
-                throw invalid(manifest, field, "reserved or duplicate Mixin config '" + name + "'");
-            }
-            Path config;
-            try {
-                config = find(roots, name);
-            } catch (IllegalArgumentException e) {
-                throw invalid(manifest, field, "expected a relative resource path, got '" + name + "'");
-            }
-            if (config == null) {
-                throw invalid(manifest, field, "Mixin config '" + name + "' was not found in this mod's outputs");
-            }
-            read(manifest, field, config);
-        }
-        for (var dependency : object(manifest, mod, "depends").entrySet()) {
-            String field = "depends." + dependency.getKey();
-            if (!ID.matcher(dependency.getKey()).matches()) {
-                throw invalid(manifest, field, "invalid dependency ID; expected [a-z0-9_-]{2,64}");
-            }
-            text(manifest, dependency.getValue(), field);
-        }
-        for (String key : List.of("breaks", "recommends")) {
-            if (!mod.has(key) || mod.get(key).isJsonNull()) {
-                continue;
-            }
-            for (var entry : object(manifest, mod, key).entrySet()) {
-                String field = key + "." + entry.getKey();
-                if (!ID.matcher(entry.getKey()).matches()) {
-                    throw invalid(manifest, field, "invalid mod ID; expected [a-z0-9_-]{2,64}");
+        });
+        section(problems, () -> {
+            if (mod.has("accessWidener") && !mod.get("accessWidener").isJsonNull()) {
+                String path = text(manifest, mod.get("accessWidener"), "accessWidener");
+                Path file;
+                try {
+                    file = find(roots, path);
+                } catch (IllegalArgumentException e) {
+                    throw invalid(manifest, "accessWidener", "expected a relative resource path, got '" + path + "'");
                 }
-                text(manifest, entry.getValue(), field);
-            }
-        }
-        if (mod.has("accessWidener") && !mod.get("accessWidener").isJsonNull()) {
-            String path = text(manifest, mod.get("accessWidener"), "accessWidener");
-            Path file;
-            try {
-                file = find(roots, path);
-            } catch (IllegalArgumentException e) {
-                throw invalid(manifest, "accessWidener", "expected a relative resource path, got '" + path + "'");
-            }
-            if (file == null) {
-                throw invalid(manifest, "accessWidener", "'" + path + "' was not found in this mod's outputs");
-            }
-            try (var reader = Files.newBufferedReader(file, java.nio.charset.StandardCharsets.UTF_8)) {
-                new AccessWidener().read(reader, path);
-            } catch (IOException e) {
-                throw invalid(manifest, "accessWidener", e.getMessage());
-            }
-        }
-        var declaredJars = new HashSet<String>();
-        if (mod.has("jars") && !mod.get("jars").isJsonNull()) {
-            JsonArray jars = array(manifest, mod, "jars", "jars");
-            for (int i = 0; i < jars.size(); i++) {
-                String path = text(manifest, jars.get(i), "jars[" + i + "]");
-                if (!path.endsWith(".jar") || path.startsWith("/") || path.contains("..") || path.contains("\\")) {
-                    throw invalid(manifest, "jars[" + i + "]", "expected a relative .jar path such as META-INF/jars/lib.jar");
+                if (file == null) {
+                    throw invalid(manifest, "accessWidener", "'" + path + "' was not found in this mod's outputs");
                 }
-                declaredJars.add(path);
+                try (var reader = Files.newBufferedReader(file, java.nio.charset.StandardCharsets.UTF_8)) {
+                    new AccessWidener().read(reader, path);
+                } catch (IOException e) {
+                    throw invalid(manifest, "accessWidener", e.getMessage());
+                }
             }
+        });
+        section(problems, () -> {
+            var declaredJars = new HashSet<String>();
+            if (mod.has("jars") && !mod.get("jars").isJsonNull()) {
+                JsonArray jars = array(manifest, mod, "jars", "jars");
+                for (int i = 0; i < jars.size(); i++) {
+                    String path = text(manifest, jars.get(i), "jars[" + i + "]");
+                    if (!path.endsWith(".jar") || path.startsWith("/") || path.contains("..") || path.contains("\\")) {
+                        throw invalid(manifest, "jars[" + i + "]", "expected a relative .jar path such as META-INF/jars/lib.jar");
+                    }
+                    declaredJars.add(path);
+                }
+            }
+            for (String name : includedJars) {
+                if (!declaredJars.contains("META-INF/jars/" + name)) {
+                    throw invalid(manifest, "jars", "weftInclude packages META-INF/jars/" + name + " but the manifest does not list it");
+                }
+            }
+        });
+        if (problems.size() == 1) {
+            throw new GradleException(problems.get(0));
         }
-        for (String name : includedJars) {
-            if (!declaredJars.contains("META-INF/jars/" + name)) {
-                throw invalid(manifest, "jars", "weftInclude packages META-INF/jars/" + name + " but the manifest does not list it");
-            }
+        if (!problems.isEmpty()) {
+            throw new GradleException(problems.size() + " problems in " + manifest + ":" + System.lineSeparator() + " - "
+                    + String.join(System.lineSeparator() + " - ", problems));
+        }
+    }
+
+    /** Runs one independent check and records its diagnostic instead of stopping the validation. */
+    private static void section(List<String> problems, Runnable check) {
+        try {
+            check.run();
+        } catch (GradleException e) {
+            problems.add(e.getMessage());
         }
     }
 

@@ -28,6 +28,6 @@ Changes since Weft 0.2.0. None of these change the mod manifest format.
 
 ### Mod developers
 
-- Shuttle's `validateModJson` fails the build when an entrypoint is abstract, not public, has no public no-argument constructor or does not implement its phase's interface. These problems used to show up only when the game started.
+- Shuttle's `validateModJson` reports every manifest problem at once, and fails the build when an entrypoint is abstract, not public, has no public no-argument constructor or does not implement its phase's interface. These problems used to show up only when the game started.
 - The loader compiles with `-Xlint:deprecation`. Its intentional implementations of deprecated Fabric APIs are marked as such.
 - GitHub Actions builds and tests every push and caches Minecraft downloads. Dependabot keeps the Actions up to date.

@@ -86,6 +86,19 @@ class ValidateModJsonTest {
     }
 
     @Test
+    void reportsEveryManifestProblemAtOnce() throws IOException {
+        var roots = outputs();
+        Path manifest = Files.writeString(roots.get(1).resolve("weft.mod.json"), MANIFEST.formatted("Bad"));
+        Files.delete(roots.get(0).resolve("sample/Example$Nested.class"));
+        Files.delete(roots.get(1).resolve("configs/test.mixins.json"));
+        String message = assertThrows(GradleException.class, () -> ValidateModJson.validate(manifest, roots)).getMessage();
+        assertTrue(message.startsWith("3 problems in " + manifest + ":"), message);
+        assertTrue(message.contains(manifest + ": id: expected [a-z0-9_-]{2,64}"), message);
+        assertTrue(message.contains(manifest + ": entrypoints.main[0]: compiled class 'sample.Example$Nested'"), message);
+        assertTrue(message.contains(manifest + ": mixins[0]: Mixin config 'configs/test.mixins.json' was not found"), message);
+    }
+
+    @Test
     void checksThatEntrypointsCanBeCreatedAndImplementTheirPhase() throws IOException {
         var roots = outputs();
         Path manifest = Files.writeString(roots.get(1).resolve("weft.mod.json"), MANIFEST.formatted("test"));
