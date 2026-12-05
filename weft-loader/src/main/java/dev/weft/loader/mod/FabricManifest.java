@@ -52,7 +52,12 @@ final class FabricManifest {
         String id = id(text(json.get("id"), "id"), "id");
         label += " (mod '" + id + "')";
         if (ModDiscovery.BUILTIN_IDS.contains(id)) {
-            throw invalid(label, "reserved mod id '" + id + "'");
+            throw invalid(label, switch (id) {
+                case "fabricloader" -> "this is Fabric Loader itself; Weft replaces it, so remove this JAR from the mods folder";
+                case "minecraft" -> "this is a Minecraft JAR; remove it from the mods folder";
+                case "weft" -> "this is the Weft loader; install it in the launcher profile, not in the mods folder";
+                default -> "reserved mod id '" + id + "'";
+            });
         }
         String version = text(json.get("version"), "version");
         String name = optionalText(json, "name", id);

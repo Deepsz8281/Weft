@@ -55,6 +55,22 @@ class ModDiscoveryTest {
     }
 
     @Test
+    void explainsModsForOtherPlatformsAndLoaderJars() throws IOException {
+        jar("forge.jar", Map.of("META-INF/mods.toml", new byte[]{1}));
+        jar("neo.jar", Map.of("META-INF/neoforge.mods.toml", new byte[]{1}));
+        jar("quilt.jar", Map.of("quilt.mod.json", new byte[]{1}));
+        jar("fabric-loader.jar", Map.of("fabric.mod.json", """
+                {"schemaVersion":1, "id":"fabricloader", "version":"0.19.2"}
+                """.getBytes(StandardCharsets.UTF_8)));
+        String error = assertThrows(WeftException.class, this::discover).getMessage();
+        assertTrue(error.startsWith("4 mod file problems:"), error);
+        assertTrue(error.contains("fabric-loader.jar!/fabric.mod.json (mod 'fabricloader'): this is Fabric Loader itself; Weft replaces it"), error);
+        assertTrue(error.contains("forge.jar: this is a Forge mod; Weft loads Weft and Fabric mods only"), error);
+        assertTrue(error.contains("neo.jar: this is a NeoForge mod;"), error);
+        assertTrue(error.contains("quilt.jar: this is a Quilt mod;"), error);
+    }
+
+    @Test
     void reportsTheMissingManifestAndFieldWithFilename() throws IOException {
         Path broken = jar("broken.jar", (String) null);
         String missing = assertThrows(WeftException.class, this::discover).getMessage();

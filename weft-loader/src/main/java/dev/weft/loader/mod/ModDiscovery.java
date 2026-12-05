@@ -172,6 +172,14 @@ public final class ModDiscovery {
         return new ModResolver.Candidate(mod.withNested(libraries, mod.parent(), mod.nestedPath()), List.copyOf(children));
     }
 
+    /** The mod platform a JAR without a Weft or Fabric manifest was made for, or {@code null}. */
+    private static String otherPlatform(JarFile jar) {
+        if (jar.getJarEntry("META-INF/neoforge.mods.toml") != null) return "NeoForge";
+        if (jar.getJarEntry("META-INF/mods.toml") != null) return "Forge";
+        if (jar.getJarEntry("quilt.mod.json") != null) return "Quilt";
+        return null;
+    }
+
     /** A dual-format JAR uses its native Weft manifest when run on Weft. */
     private static ModMetadata readJar(Path jarPath, String label, boolean allowLibrary) {
         try (var jar = new JarFile(jarPath.toFile(), false)) {
@@ -181,6 +189,11 @@ public final class ModDiscovery {
             }
             if (entry == null || entry.isDirectory()) {
                 if (allowLibrary) return null;
+                String platform = otherPlatform(jar);
+                if (platform != null) {
+                    throw invalid(label, "this is a " + platform + " mod; Weft loads Weft and Fabric mods only, "
+                            + "so remove it or get the Fabric version");
+                }
                 throw invalid(label, "missing " + MANIFEST + " or " + FabricManifest.NAME + " at the JAR root");
             }
             try (var reader = new InputStreamReader(jar.getInputStream(entry), StandardCharsets.UTF_8)) {
