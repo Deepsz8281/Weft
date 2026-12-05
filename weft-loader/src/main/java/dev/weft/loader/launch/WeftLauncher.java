@@ -111,22 +111,30 @@ final class WeftLauncher {
         runner.getMethod("run", Path.class).invoke(null, destination);
     }
 
-    private static AccessWidener accessWideners(java.util.List<ModMetadata> mods) throws IOException {
+    /** Reads every mod's access widener before failing, so all broken files are reported together. */
+    static AccessWidener accessWideners(java.util.List<ModMetadata> mods) {
         var combined = new AccessWidener();
+        var problems = new java.util.ArrayList<String>();
         for (ModMetadata mod : mods) {
             if (mod.accessWidener() == null) {
                 continue;
             }
-            byte[] bytes = mod.source().readResource(mod.accessWidener());
-            if (bytes == null) {
-                throw new WeftException(mod.source().label() + ": access widener '" + mod.accessWidener() + "' does not exist");
+            try {
+                byte[] bytes = mod.source().readResource(mod.accessWidener());
+                if (bytes == null) {
+                    problems.add(mod.source().label() + ": access widener '" + mod.accessWidener() + "' does not exist");
+                    continue;
+                }
+                var widener = new AccessWidener();
+                widener.read(new java.io.InputStreamReader(new java.io.ByteArrayInputStream(bytes),
+                        java.nio.charset.StandardCharsets.UTF_8), "Mod '" + mod.id() + "' (" + mod.source().label() + "!/" + mod.accessWidener() + ")");
+                WeftLog.info("Access widener of " + mod.id() + " targets " + widener.targets().size() + " class(es)");
+                combined.addAll(widener);
+            } catch (IOException | IllegalArgumentException e) {
+                problems.add(e.getMessage());
             }
-            var widener = new AccessWidener();
-            widener.read(new java.io.InputStreamReader(new java.io.ByteArrayInputStream(bytes),
-                    java.nio.charset.StandardCharsets.UTF_8), "Mod '" + mod.id() + "' (" + mod.source().label() + "!/" + mod.accessWidener() + ")");
-            WeftLog.info("Access widener of " + mod.id() + " targets " + widener.targets().size() + " class(es)");
-            combined.addAll(widener);
         }
+        WeftException.throwIfAny(problems, "access widener problems");
         return combined;
     }
 

@@ -359,12 +359,7 @@ public final class ModDiscovery {
 
     /** One problem keeps its plain message; several become a numbered list under one heading. */
     static void throwIfAny(List<String> problems, String heading) {
-        if (problems.size() == 1) {
-            throw new WeftException(problems.getFirst());
-        }
-        if (!problems.isEmpty()) {
-            throw new WeftException(problems.size() + " " + heading + ":\n - " + String.join("\n - ", problems));
-        }
+        WeftException.throwIfAny(problems, heading);
     }
 
     static WeftException invalid(String source, String message) {
