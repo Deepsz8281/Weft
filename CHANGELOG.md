@@ -23,11 +23,11 @@ Changes since Weft 0.2.0. None of these change the mod manifest format.
 - The class loader indexes classpath archives by directory, so each class and resource lookup reads only the archives that can contain it.
 - Mod JARs are read in parallel.
 - The log shows how long Weft took to prepare mods, how long each initialization phase took, and which mods took 250 ms or more.
-- Cached nested JARs in `.weft/nested/` that no launch used for 30 days are deleted.
+- Cached nested JARs in `.weft/nested/` that no launch used for 30 days are deleted. A cached JAR whose contents no longer match is extracted again.
 - Dependency cycle warnings name only the mods in the cycle.
 
 ### Mod developers
 
 - Shuttle's `validateModJson` reports every manifest problem at once, and fails the build when an entrypoint is abstract, not public, has no public no-argument constructor or does not implement its phase's interface. These problems used to show up only when the game started.
 - The loader compiles with `-Xlint:deprecation`. Its intentional implementations of deprecated Fabric APIs are marked as such.
-- GitHub Actions builds and tests every push and caches Minecraft downloads. Dependabot keeps the Actions up to date.
+- GitHub Actions builds and tests every push on Linux and Windows and caches Minecraft downloads. Dependabot keeps the Actions up to date.

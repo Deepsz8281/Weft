@@ -34,6 +34,24 @@ class NestedJarsTest {
     }
 
     @Test
+    void replacesADamagedCachedJarOfTheSameSize() throws IOException {
+        Path modJar = cache.resolve("mod.jar");
+        byte[] nested = "nested jar bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(modJar))) {
+            out.putNextEntry(new java.util.jar.JarEntry("META-INF/jars/lib.jar"));
+            out.write(nested);
+            out.closeEntry();
+        }
+        var source = new ModSource("mod.jar", List.of(modJar), false);
+        var jars = new NestedJars(cache.resolve("nested"));
+        Path extracted = jars.extract(source, "META-INF/jars/lib.jar");
+        byte[] damaged = nested.clone();
+        damaged[0] ^= 1;
+        Files.write(extracted, damaged);
+        assertArrayEquals(nested, Files.readAllBytes(jars.extract(source, "META-INF/jars/lib.jar")));
+    }
+
+    @Test
     void ignoresAMissingCache() {
         assertDoesNotThrow(() -> new NestedJars(cache.resolve("missing")).prune());
     }

@@ -39,7 +39,9 @@ final class NestedJars {
             String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
             String fileName = path.substring(path.lastIndexOf('/') + 1);
             Path target = cache.resolve(digest.substring(0, 32) + "-" + fileName);
-            if (Files.isRegularFile(target) && Files.size(target) == bytes.length) {
+            // Compare contents, not just size: a damaged cache file would otherwise fail later as a broken JAR.
+            if (Files.isRegularFile(target) && Files.size(target) == bytes.length
+                    && java.util.Arrays.equals(Files.readAllBytes(target), bytes)) {
                 touch(target);
                 return target.toRealPath();
             }
