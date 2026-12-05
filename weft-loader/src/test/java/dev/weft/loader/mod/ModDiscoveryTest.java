@@ -101,6 +101,15 @@ class ModDiscoveryTest {
     }
 
     @Test
+    void suggestsAnInstalledIdForATypo() throws IOException {
+        jar("a.jar", manifest("sodium-extra", "*", "{}"));
+        jar("b.jar", manifest("addon", "*", "{\"sodium-extar\":\"*\"}"));
+        assertEquals("b.jar: mod 'addon' requires sodium-extar * (not present on the client; did you mean 'sodium-extra'?)",
+                assertThrows(WeftException.class, this::discover).getMessage());
+        assertEquals("", ModResolver.similar("zzz-unrelated", List.of("sodium-extra", "minecraft")));
+    }
+
+    @Test
     void doesNotConsiderServerModsPresentOnClient() throws IOException {
         jar("server.jar", manifest("backend", "server", "{}"));
         jar("client.jar", manifest("frontend", "client", "{\"backend\":\"*\"}"));

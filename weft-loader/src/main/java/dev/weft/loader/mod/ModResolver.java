@@ -127,7 +127,8 @@ final class ModResolver {
                 if (requirement.kind() == Kind.DEPENDS && !matches) {
                     String found = provider != null ? "found " + provider.version()
                             : "not present on the " + side.id()
-                            + (otherSide.containsKey(requirement.id()) ? "; " + otherSide.get(requirement.id()) : "");
+                            + (otherSide.containsKey(requirement.id()) ? "; " + otherSide.get(requirement.id())
+                            : similar(requirement.id(), providers.keySet()));
                     problems.add(mod.source().label() + ": mod '" + mod.id() + "' requires " + wanted + " (" + found + ")"
                             + hint(requirement.id(), provider, providers));
                 }
@@ -138,6 +139,49 @@ final class ModResolver {
             }
         }
         ModDiscovery.throwIfAny(problems, "mod dependency problems");
+    }
+
+    /** Names an installed ID within two edits of a missing one, which usually means a typo in a manifest. */
+    static String similar(String missing, java.util.Collection<String> installed) {
+        if (missing.length() < 4) {
+            return "";
+        }
+        String best = null;
+        int bestDistance = 3;
+        for (String id : installed) {
+            int distance = distance(missing, id, bestDistance);
+            if (distance < bestDistance) {
+                best = id;
+                bestDistance = distance;
+            }
+        }
+        return best == null ? "" : "; did you mean '" + best + "'?";
+    }
+
+    /** Levenshtein distance, or {@code limit} once it reaches {@code limit}. */
+    private static int distance(String a, String b, int limit) {
+        if (Math.abs(a.length() - b.length()) >= limit) {
+            return limit;
+        }
+        int[] previous = new int[b.length() + 1];
+        int[] current = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) previous[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            current[0] = i;
+            int rowMin = current[0];
+            for (int j = 1; j <= b.length(); j++) {
+                int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+                current[j] = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
+                rowMin = Math.min(rowMin, current[j]);
+            }
+            if (rowMin >= limit) {
+                return limit;
+            }
+            int[] swap = previous;
+            previous = current;
+            current = swap;
+        }
+        return Math.min(previous[b.length()], limit);
     }
 
     /** What a player can do about an unmet dependency on a well-known ID; empty when there is no general advice. */

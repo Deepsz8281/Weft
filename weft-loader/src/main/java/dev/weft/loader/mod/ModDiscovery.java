@@ -68,14 +68,20 @@ public final class ModDiscovery {
         }
 
         // Read every JAR before failing, so one launch reports all broken files instead of the first.
+        // Large packs spend most of discovery opening JARs, so read them in parallel; results keep file order.
         var problems = new ArrayList<String>();
         var candidates = new ArrayList<ModMetadata>();
-        for (Path jar : jars) {
+        record Read(ModMetadata mod, String problem) {}
+        List<Read> reads = jars.parallelStream().map(jar -> {
             try {
-                candidates.add(readJar(jar, jar.getFileName().toString(), false));
+                return new Read(readJar(jar, jar.getFileName().toString(), false), null);
             } catch (WeftException e) {
-                problems.add(e.getMessage());
+                return new Read(null, e.getMessage());
             }
+        }).toList();
+        for (Read read : reads) {
+            if (read.mod() != null) candidates.add(read.mod());
+            else problems.add(read.problem());
         }
         String developmentJars = System.getProperty(DEV_JARS);
         if (developmentJars != null) {
