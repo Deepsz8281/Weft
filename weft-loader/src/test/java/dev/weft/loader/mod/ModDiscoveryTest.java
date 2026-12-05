@@ -92,6 +92,15 @@ class ModDiscoveryTest {
     }
 
     @Test
+    void tellsPlayersHowToFixWellKnownDependencies() throws IOException {
+        jar("a.jar", manifest("alpha", "*", "{\"minecraft\":\"26.1.1\", \"weft-api\":\"*\"}"));
+        String error = assertThrows(WeftException.class, this::discover).getMessage();
+        assertTrue(error.contains("requires minecraft 26.1.1 (found 26.1.2); this mod is made for a different Minecraft version, "
+                + "get the build for Minecraft 26.1.2"), error);
+        assertTrue(error.contains("requires weft-api * (not present on the client); install the Weft API JAR in the mods folder"), error);
+    }
+
+    @Test
     void doesNotConsiderServerModsPresentOnClient() throws IOException {
         jar("server.jar", manifest("backend", "server", "{}"));
         jar("client.jar", manifest("frontend", "client", "{\"backend\":\"*\"}"));

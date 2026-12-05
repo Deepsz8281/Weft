@@ -124,7 +124,8 @@ final class ModResolver {
                 String wanted = requirement.id() + " " + requirement.expression();
                 if (requirement.kind() == Kind.DEPENDS && !matches) {
                     String found = provider == null ? "not present on the " + side.id() : "found " + provider.version();
-                    problems.add(mod.source().label() + ": mod '" + mod.id() + "' requires " + wanted + " (" + found + ")");
+                    problems.add(mod.source().label() + ": mod '" + mod.id() + "' requires " + wanted + " (" + found + ")"
+                            + hint(requirement.id(), provider, providers));
                 }
                 if (requirement.kind() == Kind.BREAKS && matches) {
                     problems.add(mod.source().label() + ": mod '" + mod.id() + "' is incompatible with " + wanted
@@ -133,6 +134,23 @@ final class ModResolver {
             }
         }
         ModDiscovery.throwIfAny(problems, "mod dependency problems");
+    }
+
+    /** What a player can do about an unmet dependency on a well-known ID; empty when there is no general advice. */
+    static String hint(String id, Provider provider, Map<String, Provider> providers) {
+        var minecraft = providers.get("minecraft");
+        String game = minecraft == null ? "this Minecraft version" : "Minecraft " + minecraft.version();
+        return switch (id) {
+            case "minecraft" -> "; this mod is made for a different Minecraft version, get the build for " + game;
+            case "java" -> "; start the game with a newer Java runtime";
+            case "fabric-api", "fabric" -> provider == null
+                    ? "; install Fabric API for " + game + " in the mods folder"
+                    : "; update Fabric API to a version for " + game;
+            case "weft-api" -> provider == null
+                    ? "; install the Weft API JAR in the mods folder"
+                    : "; install the Weft API version this mod asks for";
+            default -> "";
+        };
     }
 
     private static void warn(List<ModMetadata> mods, Map<String, Provider> providers) {
