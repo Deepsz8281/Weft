@@ -40,6 +40,8 @@ class MixinLaunchTest {
     @Test
     void serverMixinsRunOnlyCommonAndDedicatedServerEntrypointsBeforeTheListener() throws Exception {
         installMods(temp, LaunchSide.SERVER);
+        Files.createDirectories(temp.resolve("logs"));
+        Files.writeString(temp.resolve("logs/weft.log"), "last launch");
         String[] args = {"nogui", "--port", "0"};
         var result = launch(LaunchSide.SERVER, args);
         assertEquals(0, result.exitCode(), result.output());
@@ -52,6 +54,7 @@ class MixinLaunchTest {
         String weftLog = Files.readString(temp.resolve("logs/weft.log"));
         assertTrue(weftLog.contains("] [INFO] Skipping client-only mod inactive"), weftLog);
         assertTrue(weftLog.contains("] [INFO] Initialized "), weftLog);
+        assertEquals("last launch", Files.readString(temp.resolve("logs/weft-previous.log")));
     }
 
     @Test

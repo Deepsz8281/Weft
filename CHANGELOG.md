@@ -7,7 +7,7 @@ Changes since Weft 0.2.0. None of these change the mod manifest format.
 ### Players
 
 - **All problems at once.** Weft reads every JAR in `mods/`, every access widener and every requirement before it stops, and lists all broken files, duplicate IDs and unmet dependencies together instead of one per launch.
-- **Error window.** If the client cannot start because of a mod problem, Weft shows the report in a window. The window can open the mods folder and copy the report. Turn it off with `-Dweft.errorDialog=false`.
+- **Error window.** If the client cannot start because of a mod problem, Weft shows the report in a window. The window can open the mods folder and copy the report, and is shown in German on German systems. Turn it off with `-Dweft.errorDialog=false`.
 - **Clearer messages.**
   - Missing or mismatched `minecraft`, `java`, Fabric API and Weft API requirements say how to fix them.
   - A requirement installed only for the other side, or a likely typo in a mod ID, is pointed out.
@@ -15,7 +15,7 @@ Changes since Weft 0.2.0. None of these change the mod manifest format.
   - Fabric Loader, Minecraft or Weft JARs in `mods/` are recognised, and so are Forge, NeoForge and Quilt mods.
   - Files in `mods/` that are not loaded (disabled mods, resource packs) are listed in the log with the reason.
 - **Crash reports** list **Suspected Mods** (mods whose classes are in the stack trace), **Mixins in Stacktrace** (Mixins applied to those classes, with their mod) and the path of the Weft log.
-- **`logs/weft.log`.** Weft logs before Minecraft starts its own logging, so its lines were missing from `logs/latest.log`. They are now also written to `logs/weft.log`.
+- **`logs/weft.log`.** Weft logs before Minecraft starts its own logging, so its lines were missing from `logs/latest.log`. They are now also written to `logs/weft.log`, and the previous launch's log is kept as `logs/weft-previous.log`.
 - **`/weft mods`** lists the active mods: as a client command, and on dedicated servers for operators and the console.
 
 ### Performance and housekeeping

@@ -20,13 +20,23 @@ public final class WeftLog {
 
     private WeftLog() {}
 
-    /** Starts copying every line to {@code path}, replacing the previous launch's file. Failure only warns. */
+    /**
+     * Starts copying every line to {@code path}. The previous launch's file is kept as {@code <name>-previous.<ext>}.
+     * Failure only warns.
+     */
     public static synchronized void openFile(Path path) {
         if (file != null) {
             return;
         }
         try {
             Files.createDirectories(path.getParent());
+            if (Files.isRegularFile(path)) {
+                // Keep the last launch's log: after a crash, the relaunch would otherwise overwrite it.
+                String name = path.getFileName().toString();
+                int dot = name.lastIndexOf('.');
+                String previous = dot < 0 ? name + "-previous" : name.substring(0, dot) + "-previous" + name.substring(dot);
+                Files.move(path, path.resolveSibling(previous), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
             file = new PrintWriter(Files.newBufferedWriter(path, StandardCharsets.UTF_8), true);
             filePath = path;
         } catch (IOException | RuntimeException e) {
