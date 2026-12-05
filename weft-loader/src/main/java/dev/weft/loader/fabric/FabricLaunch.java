@@ -181,6 +181,8 @@ public final class FabricLaunch implements AutoCloseable {
         return List.copyOf(containers);
     }
 
+    // Fabric still only offers its deprecated EntrypointException constructor; mods catch this exact type.
+    @SuppressWarnings("deprecation")
     public <T> void invoke(String key, Class<T> type, String modId, Consumer<? super T> action) {
         EntrypointException failure = null;
         for (Entry entry : entrypoints.getOrDefault(key, List.of())) {
@@ -272,6 +274,7 @@ public final class FabricLaunch implements AutoCloseable {
 
         private String id() { return provider.getMetadata().getId(); }
 
+        @SuppressWarnings("deprecation") // Fabric's only EntrypointException constructor; see invoke.
         synchronized <T> T get(String key, Class<T> type) {
             try {
                 if (legacy) {

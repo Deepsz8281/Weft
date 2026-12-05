@@ -38,6 +38,9 @@ final class WeftLauncher {
             throw e;
         } catch (IOException e) {
             WeftLog.error(e.toString());
+            if (datagenDestination == null && !gameStarted) {
+                ErrorDialog.show(side, versionForDialog(), e.getMessage(), modsDirForDialog(side, args));
+            }
             throw e;
         }
     }

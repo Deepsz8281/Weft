@@ -12,6 +12,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+// Implements Fabric's deprecated ModContainer methods too, because older mods still call them.
+@SuppressWarnings("deprecation")
 final class FabricModContainer implements ModContainer {
     private final FabricLaunch launch;
     private final ModMetadata metadata;

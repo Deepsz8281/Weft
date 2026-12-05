@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+// Implements Fabric's deprecated ModMetadata methods too, because older mods still call them.
+@SuppressWarnings("deprecation")
 final class FabricModMetadata implements ModMetadata {
     private final String id;
     private final String name;

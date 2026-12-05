@@ -53,7 +53,7 @@ dependencies {
 }
 
 // Targets use Minecraft's shipped names and descriptors; there is no refmap or annotation processor.
-tasks.compileJava { options.compilerArgs.add("-proc:none") }
+tasks.compileJava { options.compilerArgs.addAll(listOf("-proc:none", "-Xlint:deprecation")) }
 
 val mcVersion = providers.gradleProperty("minecraftVersion").get()
 val javaMajor = providers.gradleProperty("minecraftJavaMajor").get().toInt()
