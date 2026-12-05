@@ -1,0 +1,64 @@
+package dev.weft.loader.launch;
+
+import dev.weft.loader.WeftLog;
+
+import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GraphicsEnvironment;
+
+/**
+ * Shows a launch failure in a window before Minecraft opens one, so players who never look at the
+ * launcher log still see which mods are missing or broken. The log line is always written first.
+ */
+final class ErrorDialog {
+    /** Set to {@code false} to suppress the window, for example in automated smoke runs. */
+    static final String PROPERTY = "weft.errorDialog";
+
+    private ErrorDialog() {}
+
+    static boolean enabled(LaunchSide side) {
+        if (side != LaunchSide.CLIENT || GraphicsEnvironment.isHeadless()) {
+            return false;
+        }
+        String setting = System.getProperty(PROPERTY);
+        if (setting != null) {
+            return Boolean.parseBoolean(setting);
+        }
+        // Development runs print the error in the IDE or Gradle console, where a modal window only gets in the way.
+        return System.getProperty("weft.dev.mods") == null && System.getProperty("weft.dev.jars") == null;
+    }
+
+    static void show(LaunchSide side, String version, String message) {
+        if (!enabled(side)) {
+            return;
+        }
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+                } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException ignored) {
+                    // The default look and feel still shows the message.
+                }
+                var text = new JTextArea(message);
+                text.setEditable(false);
+                text.setLineWrap(true);
+                text.setWrapStyleWord(true);
+                text.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+                var scroll = new JScrollPane(text);
+                scroll.setPreferredSize(new Dimension(640, Math.min(420, 80 + 18 * (int) message.lines().count())));
+                JOptionPane.showMessageDialog(null,
+                        new Object[]{"Minecraft could not start because of a mod problem:", scroll,
+                                "Fix the mods listed above in the mods folder, then start the game again."},
+                        "Weft " + version + " – mod loading failed", JOptionPane.ERROR_MESSAGE);
+            });
+        } catch (Throwable e) {
+            // The window is a convenience: a broken display must not hide the original error.
+            WeftLog.warn("Could not show the error window: " + e);
+        }
+    }
+}

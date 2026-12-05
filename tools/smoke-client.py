@@ -90,7 +90,7 @@ def main():
     (game_dir / "options.txt").write_text("onboardAccessibility:false\nrenderDistance:6\nsimulationDistance:5\nmaxFps:45\n", encoding="utf-8")
     username = "WeftSmoke"
     player_id = uuid.UUID(bytes=hashlib.md5(f"OfflinePlayer:{username}".encode()).digest(), version=3)
-    args = ["-Xmx2G", "--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow",
+    args = ["-Xmx2G", "-Dweft.errorDialog=false", "--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow",
             log["argument"].replace("${path}", str(log_config)), "-cp", os.pathsep.join(map(str, classpath)),
             "dev.weft.loader.launch.WeftClient", "--gameDir", game_dir, "--assetsDir", cache / "assets",
             "--assetIndex", metadata["assetIndex"]["id"], "--version", version, "--username", username,

@@ -15,7 +15,7 @@
       "dev.weft.impl.networking.NetworkingEntrypoint",
       "dev.weft.impl.interaction.InteractionEntrypoint"
     ],
-    "client": ["dev.weft.impl.client.ClientEntrypoint"],
+    "client": ["dev.weft.impl.client.ClientEntrypoint", "dev.weft.impl.command.WeftModsCommand"],
     "server": []
   },
   "mixins": [

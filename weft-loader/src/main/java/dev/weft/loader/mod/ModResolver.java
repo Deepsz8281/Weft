@@ -114,7 +114,9 @@ final class ModResolver {
         return providers;
     }
 
+    /** Reports every unmet {@code depends} and matched {@code breaks} at once, so one launch shows all problems. */
     private static void validate(List<ModMetadata> mods, Map<String, Provider> providers, LaunchSide side) {
+        var problems = new ArrayList<String>();
         for (ModMetadata mod : mods) {
             for (ModRequirement requirement : mod.requirements()) {
                 var provider = providers.get(requirement.id());
@@ -122,13 +124,19 @@ final class ModResolver {
                 String wanted = requirement.id() + " " + requirement.expression();
                 if (requirement.kind() == Kind.DEPENDS && !matches) {
                     String found = provider == null ? "not present on the " + side.id() : "found " + provider.version();
-                    throw ModDiscovery.invalid(mod.source().label(), "mod '" + mod.id() + "' requires " + wanted + " (" + found + ")");
+                    problems.add(mod.source().label() + ": mod '" + mod.id() + "' requires " + wanted + " (" + found + ")");
                 }
                 if (requirement.kind() == Kind.BREAKS && matches) {
-                    throw ModDiscovery.invalid(mod.source().label(), "mod '" + mod.id() + "' is incompatible with " + wanted
+                    problems.add(mod.source().label() + ": mod '" + mod.id() + "' is incompatible with " + wanted
                             + " (found " + provider.version() + "); remove one of them");
                 }
             }
+        }
+        if (problems.size() == 1) {
+            throw new WeftException(problems.getFirst());
+        }
+        if (!problems.isEmpty()) {
+            throw new WeftException(problems.size() + " mod dependency problems:\n - " + String.join("\n - ", problems));
         }
     }
 

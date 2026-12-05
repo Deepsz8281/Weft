@@ -267,7 +267,7 @@ class MixinLaunchTest {
         Path java = ProcessHandle.current().info().command().map(Path::of).orElseThrow();
         String classpath = System.getProperty("weft.test.launchClasspath") + File.pathSeparator + game;
         String mainClass = side == LaunchSide.CLIENT ? WeftClient.class.getName() : WeftServer.class.getName();
-        var command = new ArrayList<>(List.of(java.toString(), "-Dfile.encoding=UTF-8"));
+        var command = new ArrayList<>(List.of(java.toString(), "-Dfile.encoding=UTF-8", "-Dweft.errorDialog=false"));
         if (!roots.isEmpty()) {
             command.add("-Dweft.dev.mods=" + String.join(File.pathSeparator, roots.stream().map(Path::toString).toList()));
         }

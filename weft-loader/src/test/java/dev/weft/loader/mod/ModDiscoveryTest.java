@@ -68,6 +68,18 @@ class ModDiscoveryTest {
     }
 
     @Test
+    void reportsAllDependencyProblemsAtOnce() throws IOException {
+        jar("a.jar", manifest("alpha", "*", "{\"missing\":\"*\"}"));
+        jar("b.jar", extend(manifest("beta", "*", "{\"weft\":\">=0.2.0\"}"), "\"breaks\":{\"alpha\":\"*\"}"));
+        assertEquals("""
+                3 mod dependency problems:
+                 - a.jar: mod 'alpha' requires missing * (not present on the client)
+                 - b.jar: mod 'beta' requires weft >=0.2.0 (found 0.1.0)
+                 - b.jar: mod 'beta' is incompatible with alpha * (found 1.0.0); remove one of them""",
+                assertThrows(WeftException.class, this::discover).getMessage());
+    }
+
+    @Test
     void doesNotConsiderServerModsPresentOnClient() throws IOException {
         jar("server.jar", manifest("backend", "server", "{}"));
         jar("client.jar", manifest("frontend", "client", "{\"backend\":\"*\"}"));

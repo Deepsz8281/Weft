@@ -61,6 +61,7 @@ public final class WeftClassLoader extends SecureClassLoader implements Closeabl
     };
 
     private final List<Source> sources;
+    private final SourceIndex index;
     private final Set<String> invalidClasses = ConcurrentHashMap.newKeySet();
     private volatile Entrypoints entrypoints;
     private FabricLaunch fabric;
@@ -73,13 +74,14 @@ public final class WeftClassLoader extends SecureClassLoader implements Closeabl
         var opened = new ArrayList<Source>();
         try {
             for (Path path : new LinkedHashSet<>(classpath)) {
-                opened.add(new Source(path));
+                opened.add(new Source(path, opened.size()));
             }
         } catch (IOException | RuntimeException e) {
             closeSources(opened, e);
             throw e;
         }
         sources = List.copyOf(opened);
+        index = new SourceIndex(sources);
     }
 
     synchronized void initialize(LaunchSide side, List<ModMetadata> mods, Path gameDir, AccessWidener widener,
@@ -199,7 +201,7 @@ public final class WeftClassLoader extends SecureClassLoader implements Closeabl
     }
 
     private ClassData readLocalClass(String entryName) throws IOException {
-        for (Source source : sources) {
+        for (Source source : index.candidates(entryName)) {
             try {
                 ClassData data = source.readClass(entryName);
                 if (data != null) {
@@ -308,7 +310,7 @@ public final class WeftClassLoader extends SecureClassLoader implements Closeabl
 
     @Override
     protected URL findResource(String name) {
-        for (Source source : sources) {
+        for (Source source : index.candidates(name)) {
             URL url = source.resource(name);
             if (url != null) {
                 return url;
@@ -320,7 +322,7 @@ public final class WeftClassLoader extends SecureClassLoader implements Closeabl
     @Override
     protected Enumeration<URL> findResources(String name) {
         var urls = new ArrayList<URL>();
-        for (Source source : sources) {
+        for (Source source : index.candidates(name)) {
             URL url = source.resource(name);
             if (url != null) {
                 urls.add(url);
@@ -362,13 +364,75 @@ public final class WeftClassLoader extends SecureClassLoader implements Closeabl
 
     private record ClassData(byte[] bytes, URL location, Manifest manifest) {}
 
+    /**
+     * Maps each directory inside the classpath archives to the archives that contain files there, so a
+     * lookup reads only the archives that can hold the name instead of every archive on the classpath.
+     * Directory sources (development outputs) can change while the game runs and are always searched.
+     * Candidates keep classpath order, so the first match is the same as with a linear search.
+     */
+    private static final class SourceIndex {
+        private static final Source[] NONE = new Source[0];
+
+        private final List<Source> all;
+        private final List<Source> directories;
+        private final java.util.Map<String, Source[]> archives;
+
+        private SourceIndex(List<Source> sources) {
+            all = sources;
+            directories = sources.stream().filter(source -> source.jar == null).toList();
+            var building = new java.util.HashMap<String, List<Source>>();
+            for (Source source : sources) {
+                if (source.jar == null) {
+                    continue;
+                }
+                source.jar.versionedStream().filter(entry -> !entry.isDirectory()).forEach(entry -> {
+                    List<Source> owners = building.computeIfAbsent(directoryOf(entry.getName()), ignored -> new ArrayList<>(1));
+                    if (owners.isEmpty() || owners.getLast() != source) {
+                        owners.add(source);
+                    }
+                });
+            }
+            var frozen = new java.util.HashMap<String, Source[]>(building.size() * 4 / 3 + 1);
+            building.forEach((directory, owners) -> frozen.put(directory, owners.toArray(NONE)));
+            archives = frozen;
+        }
+
+        private static String directoryOf(String name) {
+            int slash = name.lastIndexOf('/');
+            return slash < 0 ? "" : name.substring(0, slash);
+        }
+
+        List<Source> candidates(String name) {
+            if (name.isEmpty() || name.endsWith("/")) {
+                return all; // Directory lookups are rare; keep their exact JarFile semantics.
+            }
+            Source[] packed = archives.getOrDefault(directoryOf(name), NONE);
+            if (directories.isEmpty()) {
+                return java.util.Arrays.asList(packed);
+            }
+            var merged = new ArrayList<Source>(packed.length + directories.size());
+            int a = 0;
+            int d = 0;
+            while (a < packed.length || d < directories.size()) {
+                if (d == directories.size() || a < packed.length && packed[a].order < directories.get(d).order) {
+                    merged.add(packed[a++]);
+                } else {
+                    merged.add(directories.get(d++));
+                }
+            }
+            return merged;
+        }
+    }
+
     private static final class Source implements Closeable {
         private final Path path;
+        private final int order;
         private final URL location;
         private final JarFile jar;
 
-        private Source(Path path) throws IOException {
+        private Source(Path path, int order) throws IOException {
             this.path = path;
+            this.order = order;
             this.location = path.toUri().toURL();
             try {
                 this.jar = Files.isDirectory(path) ? null : new JarFile(path.toFile(), true, ZipFile.OPEN_READ, Runtime.version());

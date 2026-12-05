@@ -25,9 +25,11 @@ final class DependencyOrder {
             index.put(mods.get(i).id(), i);
         }
         var dependents = new ArrayList<List<Integer>>();
+        var dependencies = new ArrayList<List<Integer>>();
         int[] pending = new int[mods.size()];
         for (int i = 0; i < mods.size(); i++) {
             dependents.add(new ArrayList<>());
+            dependencies.add(new ArrayList<>());
         }
         for (int i = 0; i < mods.size(); i++) {
             ModMetadata mod = mods.get(i);
@@ -43,6 +45,7 @@ final class DependencyOrder {
                 Integer target = index.get(dependency);
                 if (target != null && target != i) {
                     dependents.get(target).add(i);
+                    dependencies.get(i).add(target);
                     pending[i]++;
                 }
             }
@@ -57,16 +60,16 @@ final class DependencyOrder {
         boolean[] placed = new boolean[mods.size()];
         while (ordered.size() < mods.size()) {
             if (ready.isEmpty()) {
-                // Cycle: release the earliest remaining mod and keep going.
-                var cycle = new ArrayList<String>();
-                int first = -1;
-                for (int i = 0; i < mods.size(); i++) {
-                    if (!placed[i]) {
-                        cycle.add(mods.get(i).id());
-                        first = first < 0 ? i : first;
-                    }
+                // Cycle: name only the mods in it, release its earliest member and keep going.
+                List<Integer> cycle = findCycle(dependencies, placed);
+                int first = cycle.stream().min(Integer::compare).orElseThrow();
+                var names = new ArrayList<String>();
+                for (int member : cycle) {
+                    names.add(mods.get(member).id());
                 }
-                WeftLog.warn("Dependency cycle between " + cycle + "; initializing " + mods.get(first).id() + " first");
+                names.add(names.getFirst());
+                WeftLog.warn("Dependency cycle " + String.join(" -> ", names) + "; initializing "
+                        + mods.get(first).id() + " first");
                 pending[first] = 0;
                 ready.add(first);
             }
@@ -83,6 +86,36 @@ final class DependencyOrder {
             }
         }
         return List.copyOf(ordered);
+    }
+
+    /**
+     * Every unplaced mod waits on another unplaced mod, so following those waits from any of them
+     * must revisit a mod: the path from that mod's first visit is the cycle, in dependency order.
+     */
+    private static List<Integer> findCycle(List<List<Integer>> dependencies, boolean[] placed) {
+        int start = 0;
+        while (placed[start]) {
+            start++;
+        }
+        var path = new ArrayList<Integer>();
+        var position = new HashMap<Integer, Integer>();
+        int current = start;
+        while (!position.containsKey(current)) {
+            position.put(current, path.size());
+            path.add(current);
+            int next = -1;
+            for (int dependency : dependencies.get(current)) {
+                if (!placed[dependency]) {
+                    next = dependency;
+                    break;
+                }
+            }
+            if (next < 0) {
+                return List.of(current); // Not reachable while the queue is empty; fail safe.
+            }
+            current = next;
+        }
+        return List.copyOf(path.subList(position.get(current), path.size()));
     }
 
 }

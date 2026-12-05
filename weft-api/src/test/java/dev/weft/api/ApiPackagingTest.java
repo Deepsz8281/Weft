@@ -44,7 +44,7 @@ class ApiPackagingTest {
             }
             var entrypoints = mod.getAsJsonObject("entrypoints");
             assertEquals(8, entrypoints.getAsJsonArray("main").size());
-            assertEquals(1, entrypoints.getAsJsonArray("client").size());
+            assertEquals(2, entrypoints.getAsJsonArray("client").size());
             assertTrue(entrypoints.getAsJsonArray("server").isEmpty());
             for (String phase : List.of("main", "client")) {
                 entrypoints.getAsJsonArray(phase).forEach(value ->

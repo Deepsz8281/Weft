@@ -14,6 +14,9 @@ import java.util.LinkedHashSet;
 import java.util.Properties;
 
 final class WeftLauncher {
+    /** Set just before Minecraft's main method runs; later failures belong to the game's own crash handling. */
+    private static volatile boolean gameStarted;
+
     private WeftLauncher() {}
 
     static void launch(LaunchSide side, String[] args) throws Throwable {
@@ -29,6 +32,9 @@ final class WeftLauncher {
             launchGame(side, args, datagenDestination);
         } catch (WeftException e) {
             WeftLog.error(e.getMessage());
+            if (datagenDestination == null && !gameStarted) {
+                ErrorDialog.show(side, versionForDialog(), e.getMessage());
+            }
             throw e;
         } catch (IOException e) {
             WeftLog.error(e.toString());
@@ -71,6 +77,7 @@ final class WeftLauncher {
             }
             var main = Class.forName(side.mainClass(), false, loader).getMethod("main", String[].class);
             WeftLog.info("Invoking " + side.mainClass());
+            gameStarted = true;
             main.invoke(null, (Object) args);
             handedOff = true;
         } catch (InvocationTargetException e) {
@@ -119,6 +126,14 @@ final class WeftLauncher {
             combined.addAll(widener);
         }
         return combined;
+    }
+
+    private static String versionForDialog() {
+        try {
+            return buildInfo().getProperty("weftVersion");
+        } catch (IOException | RuntimeException e) {
+            return "(unknown version)";
+        }
     }
 
     private static Properties buildInfo() throws IOException {
