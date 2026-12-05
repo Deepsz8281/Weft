@@ -143,10 +143,14 @@ public final class Entrypoints {
 
     void runCommon(WeftClassLoader loader) {
         if (commonStarted.compareAndSet(false, true)) {
+            var timing = new PhaseTiming("main");
             for (ModMetadata mod : mods) {
+                long started = System.nanoTime();
                 if (mod.fabric() != null) fabric.invokeMain(mod.id());
                 else run("main", mod, loader, ModInitializer.class, ModInitializer::onInitialize);
+                timing.record(mod, started);
             }
+            timing.report();
             commonComplete = true;
         }
     }
@@ -159,7 +163,9 @@ public final class Entrypoints {
         if (!sideStarted.compareAndSet(false, true)) {
             return;
         }
+        var timing = new PhaseTiming(side.id());
         for (ModMetadata mod : mods) {
+            long started = System.nanoTime();
             if (mod.fabric() != null) {
                 fabric.invokeSide(mod.id());
             } else {
@@ -168,6 +174,36 @@ public final class Entrypoints {
                     case SERVER -> run("server", mod, loader, DedicatedServerModInitializer.class, DedicatedServerModInitializer::onInitializeServer);
                 }
             }
+            timing.record(mod, started);
+        }
+        timing.report();
+    }
+
+    /** Logs the phase total and names mods whose initializers are slow enough for players to notice. */
+    static final class PhaseTiming {
+        static final long SLOW_MILLIS = 250;
+
+        private final String phase;
+        private final long started = System.nanoTime();
+        private final java.util.ArrayList<String> slow = new java.util.ArrayList<>();
+        private int count;
+
+        PhaseTiming(String phase) {
+            this.phase = phase;
+        }
+
+        void record(ModMetadata mod, long modStarted) {
+            count++;
+            long millis = (System.nanoTime() - modStarted) / 1_000_000;
+            if (millis >= SLOW_MILLIS) {
+                slow.add(mod.id() + " " + millis + " ms");
+            }
+        }
+
+        void report() {
+            long millis = (System.nanoTime() - started) / 1_000_000;
+            WeftLog.info("Initialized " + count + " mod(s) for " + phase + " in " + millis + " ms"
+                    + (slow.isEmpty() ? "" : "; slowest: " + String.join(", ", slow)));
         }
     }
 

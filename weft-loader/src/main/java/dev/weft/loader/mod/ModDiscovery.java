@@ -114,6 +114,7 @@ public final class ModDiscovery {
             roots.add(readTree(extras.withNested(List.of(), "fabricloader", BUNDLED_EXTRAS), side, nested, rootIds, 0));
         }
         List<ModMetadata> ordered = ModResolver.resolve(roots, builtins(minecraftVersion, weftVersion), side);
+        nested.prune(); // After every nested JAR of this launch was extracted or refreshed.
         for (ModMetadata mod : ordered) {
             String location = (mod.source().development() ? "development output: " : "") + mod.source().label();
             String bundled = mod.parent() == null ? "" : "; bundled by " + mod.parent();
