@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "examplemod",
+  "version": "${version}",
+  "name": "Example Mod",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.weft.examplemod.ExampleMod"],
+    "client": [],
+    "server": []
+  },
+  "mixins": ["examplemod.mixins.json"],
+  "depends": {
+    "minecraft": "26.1.2",
+    "weft": ">=0.1.0"
+  }
+}

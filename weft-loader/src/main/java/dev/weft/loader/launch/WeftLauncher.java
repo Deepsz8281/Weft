@@ -1,0 +1,137 @@
+package dev.weft.loader.launch;
+
+import dev.weft.loader.WeftException;
+import dev.weft.loader.WeftLog;
+import dev.weft.loader.access.AccessWidener;
+import dev.weft.loader.fabric.FabricLaunch;
+import dev.weft.loader.mod.ModDiscovery;
+import dev.weft.loader.mod.ModMetadata;
+
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.nio.file.Path;
+import java.util.LinkedHashSet;
+import java.util.Properties;
+
+final class WeftLauncher {
+    private WeftLauncher() {}
+
+    static void launch(LaunchSide side, String[] args) throws Throwable {
+        launch(side, args, null);
+    }
+
+    static void launchDatagen(Path destination) throws Throwable {
+        launch(LaunchSide.CLIENT, new String[0], destination);
+    }
+
+    private static void launch(LaunchSide side, String[] args, Path datagenDestination) throws Throwable {
+        try {
+            launchGame(side, args, datagenDestination);
+        } catch (WeftException e) {
+            WeftLog.error(e.getMessage());
+            throw e;
+        } catch (IOException e) {
+            WeftLog.error(e.toString());
+            throw e;
+        }
+    }
+
+    private static void launchGame(LaunchSide side, String[] args, Path datagenDestination) throws Throwable {
+        Path gameDir = side == LaunchSide.CLIENT ? WeftClient.gameDirectory(args) : Path.of("").toAbsolutePath();
+        Properties build = buildInfo();
+        String weftVersion = build.getProperty("weftVersion");
+        var game = GameLocator.locate(System.getProperty("java.class.path"), build.getProperty("minecraftVersion"), side);
+        WeftLog.info("Weft " + weftVersion + " / Minecraft " + game.minecraftVersion() + " ("
+                + (datagenDestination == null ? side.id() : "datagen") + ")");
+        WeftLog.info("Minecraft " + side.id() + ": " + game.gameJar());
+        Path weftRoot = Path.of(WeftLauncher.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        var mods = ModDiscovery.discover(gameDir, game.minecraftVersion(), weftVersion, side, weftRoot);
+
+        var classpath = new LinkedHashSet<Path>();
+        classpath.add(game.gameJar());
+        // The selected Extras provider must win over any compile-helper copy on a dev classpath.
+        mods.stream().filter(mod -> mod.id().equals("mixinextras")).forEach(mod -> classpath.addAll(mod.source().roots()));
+        classpath.addAll(game.classpath());
+        for (var mod : mods) {
+            classpath.addAll(mod.classpath());
+        }
+        var thread = Thread.currentThread();
+        var previous = thread.getContextClassLoader();
+        var loader = new WeftClassLoader(WeftLauncher.class.getClassLoader(), classpath.stream().toList());
+        boolean handedOff = false;
+        try {
+            thread.setContextClassLoader(loader);
+            var fabric = new FabricLaunch(loader, side, gameDir, game.gameJar(), weftRoot,
+                    game.minecraftVersion(), weftVersion, args, mods);
+            loader.initialize(side, mods, gameDir, accessWideners(mods), fabric, datagenDestination != null);
+            fabric.invokePreLaunch();
+            if (datagenDestination != null) {
+                generate(loader, datagenDestination);
+                return;
+            }
+            var main = Class.forName(side.mainClass(), false, loader).getMethod("main", String[].class);
+            WeftLog.info("Invoking " + side.mainClass());
+            main.invoke(null, (Object) args);
+            handedOff = true;
+        } catch (InvocationTargetException e) {
+            throw e.getCause();
+        } finally {
+            thread.setContextClassLoader(previous);
+            // Game shutdown hooks and threads may still need resources after main returns.
+            if (!handedOff) {
+                try {
+                    loader.close();
+                } catch (IOException e) {
+                    WeftLog.warn(e.toString());
+                }
+            }
+        }
+    }
+
+    private static void generate(WeftClassLoader loader, Path destination) throws ReflectiveOperationException {
+        Class<?> runner;
+        try {
+            runner = Class.forName("dev.weft.impl.datagen.DatagenRunner", false, loader);
+        } catch (ClassNotFoundException e) {
+            throw new WeftException("runDatagen needs the combined Weft API as a weftMod dependency", e);
+        }
+        // VERIFY: javap -p -c -s net.minecraft.SharedConstants net.minecraft.server.Bootstrap (26.1.2 client).
+        // Bootstrap.bootStrap()V calls the existing Weft registry hooks without starting Client or Server Main.
+        loader.loadClass("net.minecraft.SharedConstants").getMethod("tryDetectVersion").invoke(null);
+        loader.loadClass("net.minecraft.server.Bootstrap").getMethod("bootStrap").invoke(null);
+        runner.getMethod("run", Path.class).invoke(null, destination);
+    }
+
+    private static AccessWidener accessWideners(java.util.List<ModMetadata> mods) throws IOException {
+        var combined = new AccessWidener();
+        for (ModMetadata mod : mods) {
+            if (mod.accessWidener() == null) {
+                continue;
+            }
+            byte[] bytes = mod.source().readResource(mod.accessWidener());
+            if (bytes == null) {
+                throw new WeftException(mod.source().label() + ": access widener '" + mod.accessWidener() + "' does not exist");
+            }
+            var widener = new AccessWidener();
+            widener.read(new java.io.InputStreamReader(new java.io.ByteArrayInputStream(bytes),
+                    java.nio.charset.StandardCharsets.UTF_8), "Mod '" + mod.id() + "' (" + mod.source().label() + "!/" + mod.accessWidener() + ")");
+            WeftLog.info("Access widener of " + mod.id() + " targets " + widener.targets().size() + " class(es)");
+            combined.addAll(widener);
+        }
+        return combined;
+    }
+
+    private static Properties buildInfo() throws IOException {
+        try (var in = WeftLauncher.class.getResourceAsStream("/dev/weft/loader/build.properties")) {
+            if (in == null) {
+                throw new WeftException("Missing Weft build metadata; build the loader JAR with Gradle");
+            }
+            var props = new Properties();
+            props.load(in);
+            if (props.getProperty("weftVersion") == null || props.getProperty("minecraftVersion") == null) {
+                throw new WeftException("Incomplete Weft build metadata");
+            }
+            return props;
+        }
+    }
+}

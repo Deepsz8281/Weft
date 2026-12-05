@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "dev.weft.impl.event.mixin",
+  "compatibilityLevel": "JAVA_25"
+}

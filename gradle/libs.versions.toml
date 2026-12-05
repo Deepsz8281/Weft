@@ -1,0 +1,20 @@
+[versions]
+gson = "2.13.2"
+mixin = "0.17.2+mixin.0.8.7"
+asm = "9.9"
+junit = "5.14.1"
+
+[libraries]
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+mixin = { module = "net.fabricmc:sponge-mixin", version.ref = "mixin" }
+asm-core = { module = "org.ow2.asm:asm", version.ref = "asm" }
+asm-analysis = { module = "org.ow2.asm:asm-analysis", version.ref = "asm" }
+asm-commons = { module = "org.ow2.asm:asm-commons", version.ref = "asm" }
+asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
+asm-util = { module = "org.ow2.asm:asm-util", version.ref = "asm" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[bundles]
+asm = ["asm-core", "asm-analysis", "asm-commons", "asm-tree", "asm-util"]

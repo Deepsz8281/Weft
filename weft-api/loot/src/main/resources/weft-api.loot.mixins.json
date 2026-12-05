@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "dev.weft.impl.loot.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": ["LootTableAccess", "SimpleJsonResourceReloadListenerMixin"]
+}

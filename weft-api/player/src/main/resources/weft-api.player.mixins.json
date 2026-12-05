@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "dev.weft.impl.player.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": ["PlayerListMixin", "ServerPlayerMixin"],
+  "client": ["ClientPacketListenerMixin"]
+}

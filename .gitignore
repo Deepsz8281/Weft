@@ -1,0 +1,56 @@
+# Gradle
+.gradle/
+**/.gradle/
+build/
+**/build/
+.kotlin/
+local.properties
+# Gradle wrapper JAR muss ins Repo
+!gradle/wrapper/gradle-wrapper.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+
+# Minecraft-Laufverzeichnisse (runClient / runServer / Smoke-Tests)
+run/
+**/run/
+run-server/
+**/run-server/
+logs/
+**/logs/
+crash-reports/
+*.log
+*.hprof
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+.vscode/
+.settings/
+.project
+.classpath
+bin/
+.fleet/
+
+# Python (tools/)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets / lokale Konfiguration
+.env
+.env.*
+*.key
+*.pem
+*.jks
+*.keystore
+secrets.properties
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp

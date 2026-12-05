@@ -1,0 +1,11 @@
+Weft Fabric compatibility
+
+This distribution incorporates the public API classes and version utility classes
+from Fabric Loader 0.20.1, Copyright 2016 FabricMC, under the Apache License,
+Version 2.0. See LICENSE_fabric-loader and https://github.com/FabricMC/fabric-loader.
+Weft supplies its own launcher, metadata parsing, dependency resolution and
+implementations of the loader APIs. Fabric Loader's launcher is not included.
+
+The original nested MixinExtras Fabric 0.5.5 JAR is redistributed with its
+LICENSE_MixinExtras (MIT License, Copyright (c) 2022-present LlamaLad7).
+https://github.com/LlamaLad7/MixinExtras

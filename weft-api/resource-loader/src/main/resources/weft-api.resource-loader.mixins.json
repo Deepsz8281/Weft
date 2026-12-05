@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "dev.weft.impl.resource.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "plugin": "dev.weft.impl.resource.ResourceMixinPlugin",
+  "mixins": ["BuiltInPackSourceMixin", "RequiredPacksMixin", "ServerPacksMixin", "DataPackCommandMixin", "ReloadableServerResourcesMixin"],
+  "client": ["ReloadableResourceManagerMixin"]
+}

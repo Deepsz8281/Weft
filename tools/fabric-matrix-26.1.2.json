@@ -1,0 +1,74 @@
+{
+  "api": {
+    "version": "0.155.3+26.1.2",
+    "filename": "fabric-api-0.155.3+26.1.2.jar",
+    "url": "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.155.3%2B26.1.2/fabric-api-0.155.3%2B26.1.2.jar",
+    "sha256": "7fe7bea3dbb7b2e9ff998ab583130cd62fab22ab8a5229656ff14b2e648c91dd"
+  },
+  "mods": [
+    {
+      "slug": "sodium",
+      "version": "0.9.2+mc26.1.2",
+      "release": "tZQ3jqnf",
+      "filename": "sodium-fabric-0.9.2+mc26.1.2.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/tZQ3jqnf/sodium-fabric-0.9.2%2Bmc26.1.2.jar",
+      "sha256": "dd19aaf6755788673941329cff855d89870dc9f69363c653c7f5378e799834f3"
+    },
+    {
+      "slug": "lithium",
+      "version": "0.24.7+mc26.1.2",
+      "release": "Oqq8TOAV",
+      "filename": "lithium-fabric-0.24.7+mc26.1.2.jar",
+      "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/Oqq8TOAV/lithium-fabric-0.24.7%2Bmc26.1.2.jar",
+      "sha256": "a155b26df2593772e80a9f935837ba3319c68a3e774ba5e1b3a21eb64d477e86"
+    },
+    {
+      "slug": "ferrite-core",
+      "version": "9.0.0",
+      "release": "d5ddUdiB",
+      "filename": "ferritecore-9.0.0-fabric.jar",
+      "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar",
+      "sha256": "213966c72ed967acc7392beb28a866fba301ff56b9976c2e7801c2db7de6bf22"
+    },
+    {
+      "slug": "appleskin",
+      "version": "3.0.10+mc26.1.2",
+      "release": "zLlqqiTA",
+      "filename": "appleskin-fabric-mc26.1.2-3.0.10.jar",
+      "url": "https://cdn.modrinth.com/data/EsAfCjCV/versions/zLlqqiTA/appleskin-fabric-mc26.1.2-3.0.10.jar",
+      "sha256": "6a03ad4fcf0a2c831ebabd56fc1b5aca2463e35f289a927adfdbaaf0e944d41c"
+    },
+    {
+      "slug": "mouse-tweaks",
+      "version": "2.31",
+      "release": "EBIKCzuP",
+      "filename": "MouseTweaks-fabric-mc26.1-2.31.jar",
+      "url": "https://cdn.modrinth.com/data/aC3cM3Vq/versions/EBIKCzuP/MouseTweaks-fabric-mc26.1-2.31.jar",
+      "sha256": "56cabaa265034772de4e52d9a26d933a01bbab0f0a9de2ee47916a2ab9f2b660"
+    },
+    {
+      "slug": "jade",
+      "version": "26.1.9+fabric",
+      "release": "fW2xykin",
+      "filename": "Jade-mc26.1-Fabric-26.1.9.jar",
+      "url": "https://cdn.modrinth.com/data/nvQzSEkH/versions/fW2xykin/Jade-mc26.1-Fabric-26.1.9.jar",
+      "sha256": "9ff0dd3695c427a00f2ca1f2cef926dbe16e01c4b95ff7d7d1ab506e7da1e953"
+    },
+    {
+      "slug": "xaeros-minimap",
+      "version": "26.6.2",
+      "release": "DVSdniw4",
+      "filename": "xaerominimap-fabric-26.1.2-26.6.2.jar",
+      "url": "https://cdn.modrinth.com/data/1bokaNcj/versions/DVSdniw4/xaerominimap-fabric-26.1.2-26.6.2.jar",
+      "sha256": "92c7ba8ec755dcbcadb893a3d9d85e47f1a8548d8f873b021d7ec56c11298b20"
+    },
+    {
+      "slug": "immediatelyfast",
+      "version": "1.15.2+26.1.2",
+      "release": "lRuSLf0Y",
+      "filename": "ImmediatelyFast-Fabric-1.15.2+26.1.2.jar",
+      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/lRuSLf0Y/ImmediatelyFast-Fabric-1.15.2%2B26.1.2.jar",
+      "sha256": "921aef5f93213a920bac93b87b95a5cb6ead436340fc518a92643cef693ec6c4"
+    }
+  ]
+}

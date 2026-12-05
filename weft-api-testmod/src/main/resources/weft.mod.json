@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "testmod",
+  "version": "${version}",
+  "name": "Weft API Test Mod",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.weft.testmod.TestMod"],
+    "client": ["dev.weft.testmod.client.TestModClient"],
+    "server": ["dev.weft.testmod.TestModDedicated"],
+    "datagen": ["dev.weft.testmod.TestModDatagen"]
+  },
+  "mixins": [],
+  "depends": {
+    "minecraft": "26.1.2",
+    "weft": "0.2.0",
+    "weft-api": "0.2.0"
+  }
+}

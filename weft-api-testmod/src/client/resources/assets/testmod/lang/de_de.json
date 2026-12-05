@@ -1,0 +1,10 @@
+{
+  "item.testmod.ruby": "Rubin",
+  "block.testmod.probe": "Weft-Testblock",
+  "entity.testmod.probe_marker": "Weft-Testmarker",
+  "itemGroup.testmod.weft_test": "Weft Test",
+  "key.category.testmod.controls": "Weft Test",
+  "key.testmod.ping": "Weft-Ping senden",
+  "hud.testmod.pong": "Weft-Pong!",
+  "screen.testmod.probe": "Weft-Testwidget"
+}

@@ -1,0 +1,5 @@
+{
+  "transmute": {
+    "sounds": [{ "name": "minecraft:block.amethyst_block.chime", "type": "event" }]
+  }
+}

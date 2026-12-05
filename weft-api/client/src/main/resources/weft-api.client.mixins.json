@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "dev.weft.impl.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["OptionsMixin", "GuiMixin", "ScreenMixin", "ItemStackMixin", "EntityRenderersAccess", "BlockEntityRenderersAccess"]
+}

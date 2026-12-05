@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "weft-api",
+  "version": "${version}",
+  "name": "Weft API",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.weft.impl.event.EventEntrypoint",
+      "dev.weft.impl.lifecycle.LifecycleEntrypoint",
+      "dev.weft.impl.registry.RegistryEntrypoint",
+      "dev.weft.impl.resource.ResourceEntrypoint",
+      "dev.weft.impl.itemgroup.ItemGroupEntrypoint",
+      "dev.weft.impl.command.CommandEntrypoint",
+      "dev.weft.impl.networking.NetworkingEntrypoint",
+      "dev.weft.impl.interaction.InteractionEntrypoint"
+    ],
+    "client": ["dev.weft.impl.client.ClientEntrypoint"],
+    "server": []
+  },
+  "mixins": [
+    "weft-api.event.mixins.json",
+    "weft-api.lifecycle.mixins.json",
+    "weft-api.registry.mixins.json",
+    "weft-api.resource-loader.mixins.json",
+    "weft-api.item-group.mixins.json",
+    "weft-api.command.mixins.json",
+    "weft-api.networking.mixins.json",
+    "weft-api.interaction.mixins.json",
+    "weft-api.client.mixins.json",
+    "weft-api.player.mixins.json",
+    "weft-api.loot.mixins.json"
+  ],
+  "depends": {
+    "minecraft": "26.1.2",
+    "weft": "0.2.0"
+  }
+}

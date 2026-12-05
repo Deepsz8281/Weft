@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "result": {
+    "id": "testmod:ruby"
+  },
+  "ingredients": [
+    "minecraft:redstone",
+    "minecraft:quartz"
+  ],
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,155 @@
+package dev.weft.loader.mod;
+
+import dev.weft.loader.WeftException;
+import dev.weft.loader.WeftLog;
+import dev.weft.loader.launch.LaunchSide;
+import net.fabricmc.loader.api.metadata.ModDependency.Kind;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Resolves both manifest formats against the same set of actual mods, aliases and platform IDs. */
+final class ModResolver {
+    private static final int MAX_COMBINATIONS = 4096;
+
+    private ModResolver() {}
+
+    static List<ModMetadata> resolve(List<Candidate> roots, Map<String, String> builtins, LaunchSide side) {
+        var alternatives = new LinkedHashMap<String, List<Candidate>>();
+        var queue = new ArrayDeque<>(roots);
+        while (!queue.isEmpty()) {
+            Candidate next = queue.removeFirst();
+            if (next.mod().parent() != null) {
+                alternatives.computeIfAbsent(next.mod().id(), ignored -> new ArrayList<>()).add(next);
+            }
+            queue.addAll(next.children());
+        }
+        var index = new LinkedHashMap<String, Candidate>();
+        var choices = new ArrayList<List<Candidate>>();
+        for (var entry : alternatives.entrySet()) {
+            var candidates = entry.getValue();
+            boolean fabric = candidates.stream().anyMatch(candidate -> candidate.mod().fabric() != null);
+            candidates.sort((left, right) -> compare(right.mod().version(), left.mod().version(), fabric));
+            index.put(entry.getKey(), candidates.getFirst());
+            if (candidates.size() > 1) choices.add(candidates);
+        }
+
+        var choice = new int[choices.size()];
+        WeftException firstFailure = null;
+        for (int attempt = 0; attempt < MAX_COMBINATIONS; attempt++) {
+            for (int i = 0; i < choices.size(); i++) {
+                Candidate selected = choices.get(i).get(choice[i]);
+                index.put(selected.mod().id(), selected);
+            }
+            try {
+                List<ModMetadata> mods = reachable(roots, index);
+                var providers = providers(mods, builtins);
+                validate(mods, providers, side);
+                warn(mods, providers);
+                return DependencyOrder.sort(mods, providers);
+            } catch (WeftException e) {
+                if (firstFailure == null) firstFailure = e;
+                if (!advance(choices, choice)) throw firstFailure;
+            }
+        }
+        throw new WeftException("Too many combinations of bundled mods; install compatible versions as top-level JARs. "
+                + firstFailure.getMessage(), firstFailure);
+    }
+
+    private static int compare(String left, String right, boolean fabric) {
+        return fabric ? ModRequirement.parseVersion(left).compareTo(ModRequirement.parseVersion(right))
+                : VersionConstraint.compareVersions(left, right);
+    }
+
+    private static boolean advance(List<List<Candidate>> choices, int[] positions) {
+        for (int i = positions.length - 1; i >= 0; i--) {
+            if (++positions[i] < choices.get(i).size()) return true;
+            positions[i] = 0;
+        }
+        return false;
+    }
+
+    private static List<ModMetadata> reachable(List<Candidate> roots, Map<String, Candidate> selected) {
+        var mods = new LinkedHashMap<String, ModMetadata>();
+        var seenChildren = new LinkedHashMap<String, ModMetadata>();
+        var queue = new ArrayDeque<Candidate>();
+        for (Candidate root : roots) {
+            if (root.mod().parent() == null || selected.get(root.mod().id()) == root) queue.add(root);
+        }
+        while (!queue.isEmpty()) {
+            Candidate next = queue.removeFirst();
+            mods.put(next.mod().id(), next.mod());
+            for (Candidate child : next.children()) {
+                String id = child.mod().id();
+                seenChildren.putIfAbsent(id, child.mod());
+                if (selected.get(id) == child) queue.addLast(child);
+            }
+        }
+        seenChildren.forEach((id, mod) -> {
+            if (!mods.containsKey(id)) {
+                throw ModDiscovery.invalid(mod.source().label(), "selected copy of bundled mod '" + id + "' is not reachable");
+            }
+        });
+        return List.copyOf(mods.values());
+    }
+
+    private static Map<String, Provider> providers(List<ModMetadata> mods, Map<String, String> builtins) {
+        var providers = new LinkedHashMap<String, Provider>();
+        builtins.forEach((id, version) -> providers.put(id, new Provider(id, version, "Weft platform")));
+        for (ModMetadata mod : mods) {
+            providers.put(mod.id(), new Provider(mod.id(), mod.version(), mod.source().label()));
+        }
+        for (ModMetadata mod : mods) {
+            for (String alias : mod.provides()) {
+                var previous = providers.putIfAbsent(alias, providers.get(mod.id()));
+                if (previous != null && !previous.id().equals(mod.id())) {
+                    throw ModDiscovery.invalid(mod.source().label(), "mod '" + mod.id() + "' provides ID '" + alias
+                            + "', already provided by '" + previous.id() + "' (" + previous.source() + "); remove one provider");
+                }
+            }
+        }
+        return providers;
+    }
+
+    private static void validate(List<ModMetadata> mods, Map<String, Provider> providers, LaunchSide side) {
+        for (ModMetadata mod : mods) {
+            for (ModRequirement requirement : mod.requirements()) {
+                var provider = providers.get(requirement.id());
+                boolean matches = provider != null && requirement.matches(provider.version());
+                String wanted = requirement.id() + " " + requirement.expression();
+                if (requirement.kind() == Kind.DEPENDS && !matches) {
+                    String found = provider == null ? "not present on the " + side.id() : "found " + provider.version();
+                    throw ModDiscovery.invalid(mod.source().label(), "mod '" + mod.id() + "' requires " + wanted + " (" + found + ")");
+                }
+                if (requirement.kind() == Kind.BREAKS && matches) {
+                    throw ModDiscovery.invalid(mod.source().label(), "mod '" + mod.id() + "' is incompatible with " + wanted
+                            + " (found " + provider.version() + "); remove one of them");
+                }
+            }
+        }
+    }
+
+    private static void warn(List<ModMetadata> mods, Map<String, Provider> providers) {
+        for (ModMetadata mod : mods) {
+            for (ModRequirement requirement : mod.requirements()) {
+                var provider = providers.get(requirement.id());
+                boolean matches = provider != null && requirement.matches(provider.version());
+                String wanted = requirement.id() + " " + requirement.expression();
+                if (requirement.kind() == Kind.RECOMMENDS && !matches) {
+                    WeftLog.warn("Mod '" + mod.id() + "' recommends " + wanted
+                            + " (" + (provider == null ? "not installed" : "found " + provider.version()) + ")");
+                }
+                if (requirement.kind() == Kind.CONFLICTS && matches) {
+                    WeftLog.warn("Mod '" + mod.id() + "' conflicts with " + wanted + " (found " + provider.version() + ")");
+                }
+            }
+        }
+    }
+
+    record Candidate(ModMetadata mod, List<Candidate> children) {}
+
+    record Provider(String id, String version, String source) {}
+}
