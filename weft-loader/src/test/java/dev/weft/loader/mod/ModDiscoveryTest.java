@@ -111,7 +111,8 @@ class ModDiscoveryTest {
     @Test
     void reportsWrongDependencyVersionWithFilename() throws IOException {
         jar("future.jar", manifest("future", "*", "{\"weft\":\">=0.2.0\"}"));
-        assertEquals("future.jar: mod 'future' requires weft >=0.2.0 (found 0.1.0)",
+        assertEquals("future.jar: mod 'future' requires weft >=0.2.0 (found 0.1.0); "
+                        + "install the Weft loader version this mod asks for in the launcher profile",
                 assertThrows(WeftException.class, this::discover).getMessage());
     }
 
@@ -122,7 +123,7 @@ class ModDiscoveryTest {
         assertEquals("""
                 3 mod dependency problems:
                  - a.jar: mod 'alpha' requires missing * (not present on the client)
-                 - b.jar: mod 'beta' requires weft >=0.2.0 (found 0.1.0)
+                 - b.jar: mod 'beta' requires weft >=0.2.0 (found 0.1.0); install the Weft loader version this mod asks for in the launcher profile
                  - b.jar: mod 'beta' is incompatible with alpha * (found 1.0.0); remove one of them""",
                 assertThrows(WeftException.class, this::discover).getMessage());
     }

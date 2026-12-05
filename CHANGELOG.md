@@ -9,7 +9,7 @@ Changes since Weft 0.2.0. None of these change the mod manifest format.
 - **All problems at once.** Weft reads every JAR in `mods/`, every access widener and every requirement before it stops, and lists all broken files, duplicate IDs and unmet dependencies together instead of one per launch.
 - **Error window.** If the client cannot start because of a mod problem, Weft shows the report in a window. The window can open the mods folder and copy the report, and is shown in German on German systems. Turn it off with `-Dweft.errorDialog=false`.
 - **Clearer messages.**
-  - Missing or mismatched `minecraft`, `java`, Fabric API and Weft API requirements say how to fix them.
+  - Missing or mismatched `minecraft`, `java`, Weft loader, Fabric API and Weft API requirements say how to fix them.
   - A requirement installed only for the other side, or a likely typo in a mod ID, is pointed out.
   - Duplicate mods show both versions.
   - Fabric Loader, Minecraft or Weft JARs in `mods/` are recognised, and so are Forge, NeoForge and Quilt mods.

@@ -191,6 +191,7 @@ final class ModResolver {
         return switch (id) {
             case "minecraft" -> "; this mod is made for a different Minecraft version, get the build for " + game;
             case "java" -> "; start the game with a newer Java runtime";
+            case "weft" -> "; install the Weft loader version this mod asks for in the launcher profile";
             case "fabric-api", "fabric" -> provider == null
                     ? "; install Fabric API for " + game + " in the mods folder"
                     : "; update Fabric API to a version for " + game;
