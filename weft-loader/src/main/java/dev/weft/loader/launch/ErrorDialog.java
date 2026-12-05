@@ -59,7 +59,8 @@ final class ErrorDialog {
                 Object[] options = canOpen ? new Object[]{"Open mods folder", "Close"} : new Object[]{"Close"};
                 int choice = JOptionPane.showOptionDialog(null,
                         new Object[]{"Minecraft could not start because of a mod problem:", scroll,
-                                "Fix the mods listed above in the mods folder, then start the game again."},
+                                "Fix the mods listed above in the mods folder, then start the game again.",
+                                WeftLog.filePath() == null ? "" : "Full Weft log: " + WeftLog.filePath()},
                         "Weft " + version + " – mod loading failed", JOptionPane.DEFAULT_OPTION,
                         JOptionPane.ERROR_MESSAGE, null, options, options[options.length - 1]);
                 if (canOpen && choice == 0) {

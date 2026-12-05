@@ -48,6 +48,9 @@ final class WeftLauncher {
     private static void launchGame(LaunchSide side, String[] args, Path datagenDestination) throws Throwable {
         long started = System.nanoTime();
         Path gameDir = side == LaunchSide.CLIENT ? WeftClient.gameDirectory(args) : Path.of("").toAbsolutePath();
+        if (datagenDestination == null) {
+            WeftLog.openFile(gameDir.resolve("logs").resolve("weft.log"));
+        }
         Properties build = buildInfo();
         String weftVersion = build.getProperty("weftVersion");
         var game = GameLocator.locate(System.getProperty("java.class.path"), build.getProperty("minecraftVersion"), side);

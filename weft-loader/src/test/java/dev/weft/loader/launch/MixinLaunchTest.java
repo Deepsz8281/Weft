@@ -48,6 +48,10 @@ class MixinLaunchTest {
                 "fixture: starting listener", "fixture: starting listener"), result.events());
         assertTrue(result.output().contains("Skipping client-only mod inactive"), result.output());
         assertFalse(result.output().contains("TitleScreen"), result.output());
+        // Weft logs before Minecraft's own logging starts, so it keeps its own file in the game directory.
+        String weftLog = Files.readString(temp.resolve("logs/weft.log"));
+        assertTrue(weftLog.contains("] [INFO] Skipping client-only mod inactive"), weftLog);
+        assertTrue(weftLog.contains("] [INFO] Initialized "), weftLog);
     }
 
     @Test
