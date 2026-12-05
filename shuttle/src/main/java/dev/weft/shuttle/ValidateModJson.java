@@ -19,8 +19,10 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -30,6 +32,11 @@ public abstract class ValidateModJson extends DefaultTask {
     private static final String IDENTIFIER = "\\p{javaJavaIdentifierStart}\\p{javaJavaIdentifierPart}*";
     private static final Pattern BINARY_NAME = Pattern.compile(IDENTIFIER + "(?:\\." + IDENTIFIER + ")*");
     private static final Set<String> RESERVED_IDS = Set.of("minecraft", "weft");
+    /** The interface each Weft entrypoint phase instantiates; {@code datagen} contracts live in the API. */
+    private static final Map<String, String> CONTRACTS = Map.of(
+            "main", "dev/weft/api/ModInitializer",
+            "client", "dev/weft/api/ClientModInitializer",
+            "server", "dev/weft/api/DedicatedServerModInitializer");
 
     @InputFiles @PathSensitive(PathSensitivity.RELATIVE)
     public abstract ConfigurableFileCollection getModOutput();
@@ -87,6 +94,10 @@ public abstract class ValidateModJson extends DefaultTask {
                 }
                 if (find(roots, name.replace('.', '/') + ".class") == null) {
                     throw invalid(manifest, indexedField, "compiled class '" + name + "' was not found in this mod's outputs");
+                }
+                String contract = CONTRACTS.get(phase);
+                if (contract != null) {
+                    checkEntrypoint(manifest, indexedField, roots, name, contract);
                 }
             }
         }
@@ -160,6 +171,74 @@ public abstract class ValidateModJson extends DefaultTask {
             if (!declaredJars.contains("META-INF/jars/" + name)) {
                 throw invalid(manifest, "jars", "weftInclude packages META-INF/jars/" + name + " but the manifest does not list it");
             }
+        }
+    }
+
+    /**
+     * Catches what the loader would only report at launch: an entrypoint Weft cannot instantiate, or one that
+     * does not implement its phase's interface. A hierarchy that leaves this mod's outputs (a library or API
+     * superclass) cannot be checked here and is accepted.
+     */
+    private static void checkEntrypoint(Path manifest, String field, List<Path> roots, String name, String contract) {
+        ClassShape entry = shape(roots, name.replace('.', '/'));
+        if (entry == null) {
+            return;
+        }
+        if ((entry.access() & (org.objectweb.asm.Opcodes.ACC_INTERFACE | org.objectweb.asm.Opcodes.ACC_ABSTRACT)) != 0) {
+            throw invalid(manifest, field, "'" + name + "' is abstract or an interface; Weft creates an instance of each entrypoint");
+        }
+        if ((entry.access() & org.objectweb.asm.Opcodes.ACC_PUBLIC) == 0 || !entry.publicNoArgConstructor()) {
+            throw invalid(manifest, field, "'" + name + "' must be a public class with a public no-argument constructor");
+        }
+        var pending = new ArrayDeque<String>(List.of(name.replace('.', '/')));
+        var seen = new HashSet<String>();
+        boolean unknown = false;
+        while (!pending.isEmpty()) {
+            String type = pending.removeFirst();
+            if (type.equals(contract)) {
+                return;
+            }
+            if (!seen.add(type)) {
+                continue;
+            }
+            ClassShape shape = shape(roots, type);
+            if (shape == null) {
+                // JDK types never implement Weft contracts; anything else outside the outputs is unknown here.
+                unknown |= !type.startsWith("java/");
+                continue;
+            }
+            if (shape.superName() != null) pending.add(shape.superName());
+            pending.addAll(shape.interfaces());
+        }
+        if (!unknown) {
+            throw invalid(manifest, field, "'" + name + "' must implement " + contract.replace('/', '.'));
+        }
+    }
+
+    private record ClassShape(int access, String superName, List<String> interfaces, boolean publicNoArgConstructor) {}
+
+    /** Reads a class from the outputs, or returns {@code null} if it is not there or not a readable class file. */
+    private static ClassShape shape(List<Path> roots, String internalName) {
+        Path file = find(roots, internalName + ".class");
+        if (file == null) {
+            return null;
+        }
+        try {
+            var reader = new org.objectweb.asm.ClassReader(Files.readAllBytes(file));
+            boolean[] constructor = {false};
+            reader.accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override
+                public org.objectweb.asm.MethodVisitor visitMethod(int access, String method, String descriptor,
+                                                                   String signature, String[] exceptions) {
+                    if (method.equals("<init>") && descriptor.equals("()V") && (access & org.objectweb.asm.Opcodes.ACC_PUBLIC) != 0) {
+                        constructor[0] = true;
+                    }
+                    return null;
+                }
+            }, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+            return new ClassShape(reader.getAccess(), reader.getSuperName(), List.of(reader.getInterfaces()), constructor[0]);
+        } catch (IOException | RuntimeException e) {
+            return null;
         }
     }
 

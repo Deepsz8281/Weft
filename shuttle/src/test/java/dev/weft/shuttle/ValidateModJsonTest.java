@@ -85,6 +85,47 @@ class ValidateModJsonTest {
         }
     }
 
+    @Test
+    void checksThatEntrypointsCanBeCreatedAndImplementTheirPhase() throws IOException {
+        var roots = outputs();
+        Path manifest = Files.writeString(roots.get(1).resolve("weft.mod.json"), MANIFEST.formatted("test"));
+        Path entry = roots.get(0).resolve("sample/Example$Nested.class");
+        String modInitializer = "dev/weft/api/ModInitializer";
+
+        Files.write(entry, classBytes(org.objectweb.asm.Opcodes.ACC_PUBLIC, "java/lang/Object", true, modInitializer));
+        assertDoesNotThrow(() -> ValidateModJson.validate(manifest, roots));
+
+        Files.write(entry, classBytes(org.objectweb.asm.Opcodes.ACC_PUBLIC, "java/lang/Object", true));
+        assertDiagnostic(manifest, roots, "entrypoints.main[0]", "must implement dev.weft.api.ModInitializer");
+
+        Files.write(entry, classBytes(org.objectweb.asm.Opcodes.ACC_PUBLIC, "java/lang/Object", false, modInitializer));
+        assertDiagnostic(manifest, roots, "entrypoints.main[0]", "public no-argument constructor");
+
+        Files.write(entry, classBytes(org.objectweb.asm.Opcodes.ACC_PUBLIC | org.objectweb.asm.Opcodes.ACC_ABSTRACT,
+                "java/lang/Object", true, modInitializer));
+        assertDiagnostic(manifest, roots, "entrypoints.main[0]", "is abstract or an interface");
+
+        // A superclass from a library is outside the outputs: it may implement the contract, so it is accepted.
+        Files.write(entry, classBytes(org.objectweb.asm.Opcodes.ACC_PUBLIC, "library/Base", true));
+        assertDoesNotThrow(() -> ValidateModJson.validate(manifest, roots));
+    }
+
+    private static byte[] classBytes(int access, String superName, boolean publicConstructor, String... interfaces) {
+        var writer = new org.objectweb.asm.ClassWriter(0);
+        writer.visit(org.objectweb.asm.Opcodes.V21, access | org.objectweb.asm.Opcodes.ACC_SUPER, "sample/Example$Nested",
+                null, superName, interfaces);
+        var init = writer.visitMethod(publicConstructor ? org.objectweb.asm.Opcodes.ACC_PUBLIC : org.objectweb.asm.Opcodes.ACC_PRIVATE,
+                "<init>", "()V", null, null);
+        init.visitCode();
+        init.visitVarInsn(org.objectweb.asm.Opcodes.ALOAD, 0);
+        init.visitMethodInsn(org.objectweb.asm.Opcodes.INVOKESPECIAL, superName, "<init>", "()V", false);
+        init.visitInsn(org.objectweb.asm.Opcodes.RETURN);
+        init.visitMaxs(1, 1);
+        init.visitEnd();
+        writer.visitEnd();
+        return writer.toByteArray();
+    }
+
     private List<Path> outputs() throws IOException {
         Path classes = root.resolve("classes");
         Path resources = root.resolve("resources");
