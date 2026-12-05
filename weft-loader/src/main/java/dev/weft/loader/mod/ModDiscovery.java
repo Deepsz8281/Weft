@@ -67,9 +67,15 @@ public final class ModDiscovery {
                     .toList();
         }
 
+        // Read every JAR before failing, so one launch reports all broken files instead of the first.
+        var problems = new ArrayList<String>();
         var candidates = new ArrayList<ModMetadata>();
         for (Path jar : jars) {
-            candidates.add(readJar(jar, jar.getFileName().toString(), false));
+            try {
+                candidates.add(readJar(jar, jar.getFileName().toString(), false));
+            } catch (WeftException e) {
+                problems.add(e.getMessage());
+            }
         }
         String developmentJars = System.getProperty(DEV_JARS);
         if (developmentJars != null) {
@@ -90,9 +96,10 @@ public final class ModDiscovery {
         for (ModMetadata mod : candidates) {
             ModMetadata previous = discovered.putIfAbsent(mod.id(), mod);
             if (previous != null) {
-                throw invalid(mod.source().label(), "duplicate mod id '" + mod.id() + "' (also in " + previous.source().label() + ")");
+                problems.add(mod.source().label() + ": duplicate mod id '" + mod.id() + "' (also in " + previous.source().label() + ")");
             }
         }
+        throwIfAny(problems, "mod file problems");
 
         var rootIds = new LinkedHashSet<String>();
         discovered.values().stream().filter(mod -> activeOn(mod, side)).forEach(mod -> rootIds.add(mod.id()));
@@ -333,6 +340,16 @@ public final class ModDiscovery {
             result.add(text(source, array.get(i), label + "[" + i + "]"));
         }
         return List.copyOf(result);
+    }
+
+    /** One problem keeps its plain message; several become a numbered list under one heading. */
+    static void throwIfAny(List<String> problems, String heading) {
+        if (problems.size() == 1) {
+            throw new WeftException(problems.getFirst());
+        }
+        if (!problems.isEmpty()) {
+            throw new WeftException(problems.size() + " " + heading + ":\n - " + String.join("\n - ", problems));
+        }
     }
 
     static WeftException invalid(String source, String message) {

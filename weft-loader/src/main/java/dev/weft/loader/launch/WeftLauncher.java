@@ -33,7 +33,7 @@ final class WeftLauncher {
         } catch (WeftException e) {
             WeftLog.error(e.getMessage());
             if (datagenDestination == null && !gameStarted) {
-                ErrorDialog.show(side, versionForDialog(), e.getMessage());
+                ErrorDialog.show(side, versionForDialog(), e.getMessage(), modsDirForDialog(side, args));
             }
             throw e;
         } catch (IOException e) {
@@ -43,6 +43,7 @@ final class WeftLauncher {
     }
 
     private static void launchGame(LaunchSide side, String[] args, Path datagenDestination) throws Throwable {
+        long started = System.nanoTime();
         Path gameDir = side == LaunchSide.CLIENT ? WeftClient.gameDirectory(args) : Path.of("").toAbsolutePath();
         Properties build = buildInfo();
         String weftVersion = build.getProperty("weftVersion");
@@ -76,6 +77,7 @@ final class WeftLauncher {
                 return;
             }
             var main = Class.forName(side.mainClass(), false, loader).getMethod("main", String[].class);
+            WeftLog.info("Prepared " + mods.size() + " mod(s) in " + (System.nanoTime() - started) / 1_000_000 + " ms");
             WeftLog.info("Invoking " + side.mainClass());
             gameStarted = true;
             main.invoke(null, (Object) args);
@@ -126,6 +128,14 @@ final class WeftLauncher {
             combined.addAll(widener);
         }
         return combined;
+    }
+
+    private static java.nio.file.Path modsDirForDialog(LaunchSide side, String[] args) {
+        try {
+            return (side == LaunchSide.CLIENT ? WeftClient.gameDirectory(args) : Path.of("").toAbsolutePath()).resolve("mods");
+        } catch (RuntimeException e) {
+            return null; // A bad --gameDir is itself the error being shown.
+        }
     }
 
     private static String versionForDialog() {

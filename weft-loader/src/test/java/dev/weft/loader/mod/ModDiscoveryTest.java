@@ -43,6 +43,18 @@ class ModDiscoveryTest {
     }
 
     @Test
+    void reportsEveryBrokenModFileAtOnce() throws IOException {
+        jar("a.jar", manifest("example", "*", "{}"));
+        jar("b.jar", manifest("example", "*", "{}"));
+        jar("broken.jar", (String) null);
+        jar("malformed.jar", "{schemaVersion:1}");
+        String error = assertThrows(WeftException.class, this::discover).getMessage();
+        assertTrue(error.startsWith("3 mod file problems:\n - broken.jar: missing weft.mod.json"), error);
+        assertTrue(error.contains("\n - malformed.jar: invalid weft.mod.json:"), error);
+        assertTrue(error.contains("\n - b.jar: duplicate mod id 'example' (also in a.jar)"), error);
+    }
+
+    @Test
     void reportsTheMissingManifestAndFieldWithFilename() throws IOException {
         Path broken = jar("broken.jar", (String) null);
         String missing = assertThrows(WeftException.class, this::discover).getMessage();
@@ -123,6 +135,24 @@ class ModDiscoveryTest {
         jar("a.jar", manifest("alpha", "*", "{\"beta\":\"*\"}"));
         jar("b.jar", manifest("beta", "*", "{\"alpha\":\"*\"}"));
         assertEquals(List.of("alpha", "beta"), discover().stream().map(ModMetadata::id).toList());
+    }
+
+    @Test
+    void namesOnlyTheModsInADependencyCycle() throws IOException {
+        jar("a.jar", manifest("alpha", "*", "{\"beta\":\"*\"}"));
+        jar("b.jar", manifest("beta", "*", "{\"alpha\":\"*\"}"));
+        jar("c.jar", manifest("gamma", "*", "{\"alpha\":\"*\"}"));
+        var previous = System.err;
+        var captured = new java.io.ByteArrayOutputStream();
+        System.setErr(new java.io.PrintStream(captured, true, StandardCharsets.UTF_8));
+        try {
+            assertEquals(List.of("alpha", "beta", "gamma"), discover().stream().map(ModMetadata::id).toList());
+        } finally {
+            System.setErr(previous);
+        }
+        String log = captured.toString(StandardCharsets.UTF_8);
+        assertTrue(log.contains("Dependency cycle alpha -> beta -> alpha; initializing alpha first"), log);
+        assertFalse(log.contains("gamma"), log);
     }
 
     @Test

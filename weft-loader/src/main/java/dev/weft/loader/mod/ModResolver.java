@@ -132,12 +132,7 @@ final class ModResolver {
                 }
             }
         }
-        if (problems.size() == 1) {
-            throw new WeftException(problems.getFirst());
-        }
-        if (!problems.isEmpty()) {
-            throw new WeftException(problems.size() + " mod dependency problems:\n - " + String.join("\n - ", problems));
-        }
+        ModDiscovery.throwIfAny(problems, "mod dependency problems");
     }
 
     private static void warn(List<ModMetadata> mods, Map<String, Provider> providers) {

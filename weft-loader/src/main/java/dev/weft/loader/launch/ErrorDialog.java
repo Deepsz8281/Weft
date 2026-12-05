@@ -7,9 +7,12 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
  * Shows a launch failure in a window before Minecraft opens one, so players who never look at the
@@ -33,7 +36,7 @@ final class ErrorDialog {
         return System.getProperty("weft.dev.mods") == null && System.getProperty("weft.dev.jars") == null;
     }
 
-    static void show(LaunchSide side, String version, String message) {
+    static void show(LaunchSide side, String version, String message, Path modsDir) {
         if (!enabled(side)) {
             return;
         }
@@ -51,10 +54,21 @@ final class ErrorDialog {
                 text.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
                 var scroll = new JScrollPane(text);
                 scroll.setPreferredSize(new Dimension(640, Math.min(420, 80 + 18 * (int) message.lines().count())));
-                JOptionPane.showMessageDialog(null,
+                boolean canOpen = modsDir != null && Files.isDirectory(modsDir) && Desktop.isDesktopSupported()
+                        && Desktop.getDesktop().isSupported(Desktop.Action.OPEN);
+                Object[] options = canOpen ? new Object[]{"Open mods folder", "Close"} : new Object[]{"Close"};
+                int choice = JOptionPane.showOptionDialog(null,
                         new Object[]{"Minecraft could not start because of a mod problem:", scroll,
                                 "Fix the mods listed above in the mods folder, then start the game again."},
-                        "Weft " + version + " – mod loading failed", JOptionPane.ERROR_MESSAGE);
+                        "Weft " + version + " – mod loading failed", JOptionPane.DEFAULT_OPTION,
+                        JOptionPane.ERROR_MESSAGE, null, options, options[options.length - 1]);
+                if (canOpen && choice == 0) {
+                    try {
+                        Desktop.getDesktop().open(modsDir.toFile());
+                    } catch (java.io.IOException | RuntimeException e) {
+                        WeftLog.warn("Could not open " + modsDir + ": " + e);
+                    }
+                }
             });
         } catch (Throwable e) {
             // The window is a convenience: a broken display must not hide the original error.
