@@ -28,4 +28,8 @@ final class LifecycleTargets {
 
     // VERIFY: javap -classpath "$server" -p -c -s net.minecraft.SystemReport
     static final String SYSTEM_REPORT = "net.minecraft.SystemReport";
+
+    // VERIFY: javap -classpath "$client" -p -s net.minecraft.CrashReport (same constructor in the server JAR)
+    static final String CRASH_REPORT = "net.minecraft.CrashReport";
+    static final String CRASH_REPORT_INIT = "<init>(Ljava/lang/String;Ljava/lang/Throwable;)V";
 }
