@@ -57,8 +57,19 @@ final class ErrorDialog {
                 boolean canOpen = modsDir != null && Files.isDirectory(modsDir) && Desktop.isDesktopSupported()
                         && Desktop.getDesktop().isSupported(Desktop.Action.OPEN);
                 Object[] options = canOpen ? new Object[]{"Open mods folder", "Close"} : new Object[]{"Close"};
+                // Copies without closing the window, so players can paste the report when asking for help.
+                var copy = new javax.swing.JButton("Copy report");
+                copy.addActionListener(event -> {
+                    try {
+                        java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
+                                new java.awt.datatransfer.StringSelection("Weft " + version + ": mod loading failed\n" + message), null);
+                        copy.setText("Copied");
+                    } catch (RuntimeException e) {
+                        copy.setText("Copy failed");
+                    }
+                });
                 int choice = JOptionPane.showOptionDialog(null,
-                        new Object[]{"Minecraft could not start because of a mod problem:", scroll,
+                        new Object[]{"Minecraft could not start because of a mod problem:", scroll, copy,
                                 "Fix the mods listed above in the mods folder, then start the game again.",
                                 WeftLog.filePath() == null ? "" : "Full Weft log: " + WeftLog.filePath()},
                         "Weft " + version + " – mod loading failed", JOptionPane.DEFAULT_OPTION,
