@@ -60,11 +60,25 @@ public final class ModDiscovery {
         var nested = new NestedJars(gameDir.resolve(".weft").resolve("nested"));
 
         List<Path> jars;
+        List<Path> ignored;
         try (var files = Files.list(modsDir)) {
-            jars = files.filter(Files::isRegularFile)
-                    .filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"))
+            var regular = files.filter(Files::isRegularFile)
                     .sorted(Comparator.comparing(path -> path.getFileName().toString()))
                     .toList();
+            jars = regular.stream().filter(ModDiscovery::isJar).toList();
+            ignored = regular.stream().filter(path -> !isJar(path)).toList();
+        }
+        // Players often drop resource packs or disabled mods here; say why they do not load.
+        for (Path file : ignored) {
+            String name = file.getFileName().toString();
+            String lower = name.toLowerCase(Locale.ROOT);
+            String reason = lower.endsWith(".disabled") ? "disabled"
+                    : lower.endsWith(".zip") ? "not a JAR; resource packs belong in resourcepacks/"
+                    : "not a JAR";
+            WeftLog.info("Ignoring " + name + " in mods (" + reason + ")");
+        }
+        if (jars.isEmpty()) {
+            WeftLog.info("No mod JARs in " + modsDir);
         }
 
         // Read every JAR before failing, so one launch reports all broken files instead of the first.
@@ -170,6 +184,10 @@ public final class ModDiscovery {
             }
         }
         return new ModResolver.Candidate(mod.withNested(libraries, mod.parent(), mod.nestedPath()), List.copyOf(children));
+    }
+
+    private static boolean isJar(Path path) {
+        return path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar");
     }
 
     /** The mod platform a JAR without a Weft or Fabric manifest was made for, or {@code null}. */

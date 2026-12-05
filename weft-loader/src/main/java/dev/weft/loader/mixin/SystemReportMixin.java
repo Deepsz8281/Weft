@@ -20,5 +20,9 @@ abstract class SystemReportMixin {
     private void weft$addMods(CallbackInfo callback) {
         Class<?> anchor = MethodHandles.lookup().lookupClass();
         setDetail("Weft Mods", () -> Entrypoints.describeMods(anchor));
+        setDetail("Weft Log", () -> {
+            var log = dev.weft.loader.WeftLog.filePath();
+            return log == null ? "not written" : log.toString();
+        });
     }
 }

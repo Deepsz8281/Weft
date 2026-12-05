@@ -55,6 +55,26 @@ class ModDiscoveryTest {
     }
 
     @Test
+    void saysWhyFilesInTheModsFolderAreIgnored() throws IOException {
+        jar("a.jar", manifest("alpha", "*", "{}"));
+        Files.writeString(gameDir.resolve("mods/old.jar.disabled"), "x");
+        Files.writeString(gameDir.resolve("mods/pack.zip"), "x");
+        Files.writeString(gameDir.resolve("mods/readme.txt"), "x");
+        var previous = System.out;
+        var captured = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(captured, true, StandardCharsets.UTF_8));
+        try {
+            assertEquals(List.of("alpha"), discover().stream().map(ModMetadata::id).toList());
+        } finally {
+            System.setOut(previous);
+        }
+        String log = captured.toString(StandardCharsets.UTF_8);
+        assertTrue(log.contains("Ignoring old.jar.disabled in mods (disabled)"), log);
+        assertTrue(log.contains("Ignoring pack.zip in mods (not a JAR; resource packs belong in resourcepacks/)"), log);
+        assertTrue(log.contains("Ignoring readme.txt in mods (not a JAR)"), log);
+    }
+
+    @Test
     void explainsModsForOtherPlatformsAndLoaderJars() throws IOException {
         jar("forge.jar", Map.of("META-INF/mods.toml", new byte[]{1}));
         jar("neo.jar", Map.of("META-INF/neoforge.mods.toml", new byte[]{1}));
