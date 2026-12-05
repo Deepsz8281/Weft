@@ -134,6 +134,37 @@ public final class Entrypoints {
         }
     }
 
+    /** Mods whose own classes appear in the crash's stack trace, for crash reports. Never throws. */
+    public static String suspectedMods(Class<?> anchor, Throwable crash) {
+        try {
+            var loader = gameLoader(anchor);
+            return suspectedMods(MixinStackTrace.classesIn(crash), activeMods(anchor),
+                    (mod, file) -> loader.findConfig(mod.source().roots(), file) != null);
+        } catch (RuntimeException e) {
+            return "unavailable: " + e;
+        }
+    }
+
+    static String suspectedMods(java.util.Set<String> classes, List<ModMetadata> mods,
+                                java.util.function.BiPredicate<ModMetadata, String> contains) {
+        var suspects = new java.util.LinkedHashMap<String, String>();
+        for (String className : classes) {
+            String file = className.replace('.', '/') + ".class";
+            for (ModMetadata mod : mods) {
+                if (!suspects.containsKey(mod.id()) && contains.test(mod, file)) {
+                    suspects.put(mod.id(), mod.name() + " (" + mod.id() + " " + mod.version() + ", " + mod.source().label() + ")");
+                    break;
+                }
+            }
+        }
+        if (suspects.isEmpty()) {
+            return "None found";
+        }
+        var out = new StringBuilder();
+        suspects.values().forEach(line -> out.append("\n\t\t").append(line));
+        return out.toString();
+    }
+
     private static WeftClassLoader gameLoader(Class<?> anchor) {
         if (!(anchor.getClassLoader() instanceof WeftClassLoader loader)) {
             throw new WeftException("Weft bootstrap hook ran outside the Weft class loader: " + anchor.getName());
